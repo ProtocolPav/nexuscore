@@ -2,9 +2,10 @@ from opentelemetry import trace
 
 from src.errors import BadRequest, NotFound
 from src.models.users.profile import ProfileOut, ProfileUpdate
-from src.models.users.user import UserDB, UserOut, UserIn, UserUpdate
+from src.models.users.user import UserDB, UserOut, UserIn, UserUpdate, UserQuery
 
 from src.repositories.user import UserRepository
+from src.utils.pagination import PaginatedList, decode_cursor, paginate, query_fingerprint
 from src.utils.tracing import traced
 
 
@@ -84,6 +85,35 @@ class UserService:
         span.set_attribute("user.thorny_id", usr_db.thorny_id)
 
         return await self._to_out(usr_db)
+
+    @traced
+    async def list(self, guild_id: int, query: UserQuery) -> PaginatedList[UserOut]:
+        span = trace.get_current_span()
+        span.set_attribute("guild.id", guild_id)
+        span.set_attribute("list.sort_by", query.sort_by.value)
+        span.set_attribute("list.limit", query.limit)
+
+        for low, high, name in [
+            (query.level_min, query.level_max, "level"),
+            (query.balance_min, query.balance_max, "balance"),
+            (query.joined_after, query.joined_before, "join date"),
+            (query.last_message_after, query.last_message_before, "last message"),
+        ]:
+            if low is not None and high is not None and low > high:
+                raise BadRequest(f"The {name} range is empty: the lower bound is above the upper bound.")
+
+        after = None
+        if query.cursor:
+            after = decode_cursor(query.cursor, query_fingerprint(query))
+            if len(after) != 2:
+                raise BadRequest("The cursor is not valid. Start again without a cursor.")
+
+        rows, total = await self.user_repo.fetch_page(guild_id, query, after)
+        span.set_attribute("list.total", total)
+
+        users = [UserOut(**user.model_dump(), profile=ProfileOut(**profile.model_dump())) for user, profile, _ in rows]
+        sort_values = {user.thorny_id: sort_value for user, _, sort_value in rows}
+        return paginate(users, query, total, lambda user: [sort_values[user.thorny_id], user.thorny_id])
 
     @traced
     async def get_profile(self, guild_id: int, thorny_id: int) -> ProfileOut:
