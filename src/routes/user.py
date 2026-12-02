@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, Security
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query, Security
 from starlette import status
 
 from src.dependencies.auth import get_guild_client
@@ -10,6 +12,7 @@ from src.models.users import user, playtime, interactions
 from src.models.users.profile import ProfileOut, ProfileUpdate
 
 from src.services.user import UserService
+from src.utils.pagination import PaginatedList
 
 members_router = APIRouter(prefix='/guilds/me/users', tags=['Users'])
 
@@ -24,6 +27,25 @@ async def create_user(
     Creates a new user in the guild.
     """
     return await service.new(auth.guild_id, body)
+
+
+@members_router.get('')
+async def list_users(
+        query: Annotated[user.UserQuery, Query()],
+        auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_MEMBERS_READ]),
+        service: UserService = Depends(get_user_service),
+) -> PaginatedList[user.UserOut]:
+    """
+    Lists the guild's users, filtered and sorted, a page at a time.
+
+    All filters are optional and combine with AND. List filters match any of
+    their values; pass a list filter more than once, e.g. `thorny_ids=1&thorny_ids=2`.
+    Only users still in the guild are returned unless `active=false`.
+
+    Pass `next_cursor` from a response as `cursor` to get the next page.
+    A cursor only works with the same filters and sorting it was made with.
+    """
+    return await service.list(auth.guild_id, query)
 
 
 @members_router.get('/lookup')
