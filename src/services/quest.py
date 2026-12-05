@@ -1,5 +1,6 @@
 import asyncio
-from datetime import datetime, timezone
+import json
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from asyncpg.pool import PoolConnectionProxy
@@ -17,6 +18,14 @@ from src.models.quests.quest_statistics import (
     QuestStatisticsOut,
 )
 from src.models.quests.reward import RewardOut
+from src.models.quests.reward_statistics import (
+    BalanceDistribution,
+    QuestTypeBalance,
+    RewardStatisticsOut,
+    RewardStatisticsQuery,
+    RewardUsageOut,
+    RewardUsageWeek,
+)
 from src.models.users.profile import ProfileOut
 from src.models.users.user import UserOut
 from src.repositories.quests.objective import ObjectiveRepository
@@ -248,6 +257,63 @@ class QuestService:
             ],
         )
 
+
+    @traced
+    async def get_reward_statistics(self, guild_id: int, query: RewardStatisticsQuery) -> RewardStatisticsOut:
+        span = trace.get_current_span()
+        span.set_attribute("guild.id", guild_id)
+
+        now = datetime.now(timezone.utc)
+        window = timedelta(days=query.window_days)
+        window_start = now - window
+        baseline_start = window_start - window * query.baseline_windows
+
+        usage_rows, distribution, by_type = await asyncio.gather(
+            self.statistics_repo.fetch_reward_usage(
+                guild_id, now, window_start, baseline_start, query.weeks, query.items, query.quest_types
+            ),
+            self.statistics_repo.fetch_balance_distribution(guild_id, now - timedelta(days=query.distribution_days)),
+            self.statistics_repo.fetch_quest_balance_by_type(guild_id, now - timedelta(days=query.distribution_days)),
+        )
+
+        rewards = []
+        for row in usage_rows:
+            by_weeks_ago = {w['weeks_ago']: w['amount'] for w in json.loads(row['weekly'])}
+            weekly = [
+                RewardUsageWeek(
+                    week_start=now - timedelta(weeks=weeks_ago + 1),
+                    amount=by_weeks_ago.get(weeks_ago, 0),
+                )
+                for weeks_ago in range(query.weeks - 1, -1, -1)
+            ]
+
+            rewards.append(RewardUsageOut(
+                item=row['item'],
+                total_amount=row['total_amount'],
+                total_grants=row['total_grants'],
+                recent_amount=row['recent_amount'],
+                recent_grants=row['recent_grants'],
+                recent_players=row['recent_players'],
+                baseline_amount=row['baseline_total'] / query.baseline_windows if query.baseline_windows else None,
+                last_given_at=row['last_given_at'],
+                weekly=weekly,
+            ))
+
+        return RewardStatisticsOut(
+            generated_at=now,
+            window_start=window_start,
+            rewards=rewards,
+            balance_distribution=BalanceDistribution(
+                objective_median=distribution['objective_median'],
+                objective_p90=distribution['objective_p90'],
+                objective_max=distribution['objective_max'],
+                objectives=distribution['objectives'] or 0,
+                by_quest_type=[
+                    QuestTypeBalance(quest_type=r['quest_type'], median_total=r['median_total'], quests=r['quests'])
+                    for r in by_type
+                ],
+            ),
+        )
 
 def _build_histogram(durations: list[float], num_buckets: int = 10) -> list[QuestCompletionBucket]:
     """Splits completion durations into evenly-spaced buckets."""

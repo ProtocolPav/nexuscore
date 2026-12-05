@@ -8,6 +8,7 @@ from src.models.auth import TokenPayload, Scope
 
 from src.models.quests.quest import QuestIn, QuestOut, QuestQuery, QuestUpdate
 from src.models.quests.quest_statistics import QuestStatisticsOut
+from src.models.quests.reward_statistics import RewardStatisticsOut, RewardStatisticsQuery
 from src.services.quest import QuestService
 
 quests_router = APIRouter(prefix='/guilds/me/quests', tags=['Quests'])
@@ -41,6 +42,26 @@ async def list_quests(
     return await service.get_all(auth.guild_id, filter_query)
 
 
+@quests_router.get('/rewards/statistics')
+async def get_reward_statistics(
+        filter_query: Annotated[RewardStatisticsQuery, Query()],
+        auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_QUESTS_READ]),
+        service: QuestService = Depends(get_quest_service),
+) -> RewardStatisticsOut:
+    """
+    Get Reward Statistics
+
+    Returns how much of each reward (every item, plus Nugs) players have received from quests:
+    all time, in a recent window, against a baseline of earlier windows, and per week.
+    A reward counts as given when the objective it belongs to was completed.
+
+    Also returns how large Nugs rewards usually are, per objective and per quest type.
+    Useful when choosing rewards, so admins can avoid ones that have been handed out a lot lately.
+    """
+    return await service.get_reward_statistics(auth.guild_id, filter_query)
+
+
+# Must come after /rewards/statistics, which /{quest_id}/statistics would otherwise capture
 @quests_router.get('/{quest_id}')
 async def get_quest(
         quest_id: int,
