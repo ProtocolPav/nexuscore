@@ -7,9 +7,21 @@ from src.models.projects.status import Status, StatusSince
 from src.models.users import user
 
 
-ProjectID = Annotated[str, Field(
-    description="The string ID of the project",
+ProjectID = Annotated[int, Field(
+    description="The ID of the project",
+    examples=[12]
+)]
+PageID = Annotated[int, Field(
+    description="The ID of the project's wiki page",
+    examples=[432]
+)]
+WikiSlug = Annotated[str, Field(
+    description="The slug of the project's wiki page",
     examples=['my_project']
+)]
+CoverImage = Annotated[str, Field(
+    description="The cover image of the project, taken from its wiki page",
+    examples=['https://example.com/cover.png']
 )]
 ThreadID = Annotated[int, Field(
     description="The discord thread ID of the project",
@@ -68,11 +80,14 @@ class ProjectBase(BaseModel):
 class ProjectDB(ProjectBase):
     owner_id: ProjectOwnerID
     guild_id: GuildID
+    page_id: PageID
 
 class ProjectOut(ProjectBase):
     status: Status
     status_since: StatusSince
     owner: Owner
+    wiki_slug: WikiSlug
+    cover_image: Optional[CoverImage]
 
 class ProjectIn(BaseModel):
     owner_id: ProjectOwnerID

@@ -6,10 +6,10 @@ from src.models.users.profile import ProfileOut
 from src.models.users.user import UserOut
 from src.models.wiki.content import ContentOut
 from src.models.wiki.page import PageDB, PageIn, PageOut, PageQuery, PageUpdate
-from src.repositories.project import ProjectRepository
 from src.repositories.user import UserRepository
 from src.repositories.wiki.content import ContentRepository
 from src.repositories.wiki.page import PageRepository
+from src.services.project import ProjectService
 from src.utils.tracing import traced
 
 
@@ -18,19 +18,20 @@ class WikiService:
             self,
             page_repo: PageRepository,
             content_repo: ContentRepository,
-            project_repo: ProjectRepository,
-            user_repo: UserRepository
+            user_repo: UserRepository,
+            project_service: ProjectService
     ):
         self.page_repo = page_repo
         self.content_repo = content_repo
-        self.project_repo = project_repo
         self.user_repo = user_repo
+        self.project_service = project_service
 
     async def _to_out(self, page: PageDB) -> PageOut:
-        author_db, profile_db, content_db = await asyncio.gather(
+        author_db, profile_db, content_db, project = await asyncio.gather(
             self.user_repo.fetch(page.guild_id, page.author_id),
             self.user_repo.fetch_profile(page.guild_id, page.author_id),
-            self.content_repo.fetch_by_page(page.page_id)
+            self.content_repo.fetch_by_page(page.page_id),
+            self.project_service.get_by_page(page)
         )
 
         content_editor_db, content_profile_db = await asyncio.gather(
@@ -46,6 +47,7 @@ class WikiService:
                     **profile_db.model_dump()
                 )
             ),
+            project=project,
             content=ContentOut(
                 **content_db.model_dump(exclude={"edited_by"}),
                 edited_by=UserOut(
@@ -116,7 +118,7 @@ class WikiService:
             content_db = await self.content_repo.fetch_by_page(page_db.page_id)
             span.set_attribute("page.current_version", content_db.version)
 
-            await self.page_repo.update(guild_id, page_db.page_id, model, conn)
+            page_db = await self.page_repo.update(guild_id, page_db.page_id, model, conn)
 
             content_updated = bool(model.content)
             span.set_attribute("page.content_updated", content_updated)

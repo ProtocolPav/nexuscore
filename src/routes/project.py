@@ -30,14 +30,14 @@ async def create_project(
         service: ProjectService = Depends(get_project_service),
 ) -> ProjectOut:
     """
-    Creates a new project with a status, members and content.
+    Creates a new project with a status, members and an unpublished wiki page.
     """
     return await service.new(auth.guild_id, body)
 
 
 @projects_router.get('/{project_id}')
 async def get_project(
-        project_id: str,
+        project_id: int,
         auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_PROJECTS_READ]),
         service: ProjectService = Depends(get_project_service),
 ) -> ProjectOut:
@@ -50,7 +50,7 @@ async def get_project(
 @projects_router.put('/{project_id}')
 @projects_router.patch('/{project_id}')
 async def partial_update_project(
-        project_id: str,
+        project_id: int,
         body: ProjectUpdate,
         auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_PROJECTS_WRITE]),
         service: ProjectService = Depends(get_project_service),
@@ -63,29 +63,29 @@ async def partial_update_project(
 
 @projects_router.get('/{project_id}/status', deprecated=True)
 async def get_project_status(
-        project_id: str,
-        _: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_PROJECTS_READ]),
+        project_id: int,
+        auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_PROJECTS_READ]),
         service: ProjectService = Depends(get_project_service),
 ) -> StatusOut:
     """
     Returns the project's status
     """
-    return await service.get_status(project_id)
+    return await service.get_status(auth.guild_id, project_id)
 
 
 @projects_router.post('/{project_id}/status', status_code=status.HTTP_201_CREATED)
 async def create_project_status(
-        project_id: str,
+        project_id: int,
         body: StatusIn,
-        _: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_PROJECTS_WRITE]),
+        auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_PROJECTS_WRITE]),
         service: ProjectService = Depends(get_project_service),
 ) -> StatusOut:
     """
     New Project Status
 
-    Insert a new project status.
+    Insert a new project status. Accepting (ongoing) or completing a project publishes its wiki page.
     """
-    return await service.new_status(project_id, body)
+    return await service.new_status(auth.guild_id, project_id, body)
 
 
 # @projects.get('/{project_id}/members')

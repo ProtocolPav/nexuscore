@@ -17,10 +17,6 @@ Slug = Annotated[str, Field(
     description="The URL-safe slug ID of the page",
     examples=["getting_started_guide"]
 )]
-ProjectID = Annotated[str, Field(
-    description="The linked project ID for this wiki page",
-    examples=["my-project"]
-)]
 AuthorID = Annotated[int, Field(
     description="The ThornyID of the page author",
     examples=[12]
@@ -88,7 +84,6 @@ class PageDB(PageBase):
     page_id: PageID
     author_id: AuthorID
     guild_id: GuildID
-    project_id: Optional[ProjectID]
 
 
 class PageOut(PageBase):
@@ -99,7 +94,6 @@ class PageOut(PageBase):
 
 class PageIn(BaseModel):
     author_id: AuthorID
-    project_id: Optional[ProjectID]
     slug: Slug
     title: Title
     summary: Optional[Summary]
@@ -113,7 +107,6 @@ class PageIn(BaseModel):
 
 class PageUpdate(BaseModel):
     title: Optional[Title] = None
-    project_id: Optional[ProjectID] = None
     summary: Optional[Summary] = None
     category: Optional[Category] = None
     tags: Optional[Tags] = None
