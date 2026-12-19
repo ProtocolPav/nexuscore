@@ -158,8 +158,14 @@ class RollbackService:
         return await self._queue(guild_id, thorny_id, year, cutoff, row)
 
     @traced
-    async def get_player(self, guild_id: int, thorny_id: int, year: int) -> RollbackPlayerOut | RollbackStatusOut:
-        """The player's Rollback when it is ready and fresh, otherwise its status (and it gets queued)"""
+    async def get_player(self, guild_id: int, thorny_id: int, year: int,
+                         queue: bool = True) -> RollbackPlayerOut | RollbackStatusOut:
+        """
+        The player's Rollback when it is ready and fresh, otherwise its status (and it gets queued).
+        With queue=False nothing is queued: the last finished Rollback is returned even if it is
+        out of date, and NotFound is raised if there is none. For public pages, so visitors can't
+        start computes for other players.
+        """
         span = trace.get_current_span()
         span.set_attribute("guild.id", guild_id)
         span.set_attribute("user.thorny_id", thorny_id)
@@ -168,7 +174,10 @@ class RollbackService:
         user = await self.user_repo.fetch(guild_id, thorny_id)
 
         row = await self.rollback_repo.fetch_player_year(thorny_id, year)
-        if row is None or row.status != "ready" or self._needs_compute(row, cutoff):
+        if not queue:
+            if row is None or row.status != "ready" or row.data is None:
+                raise NotFound("Rollback")
+        elif row is None or row.status != "ready" or self._needs_compute(row, cutoff):
             return await self._queue(guild_id, thorny_id, year, cutoff, row)
 
         view = await self.rollback_repo.fetch_view(thorny_id, year)

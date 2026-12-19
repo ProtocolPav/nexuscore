@@ -66,14 +66,18 @@ async def get_server_rollback(
 async def get_player_rollback(
         year: Year,
         thorny_id: int,
+        queue: bool = True,
         auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_MEMBERS_READ]),
         service: RollbackService = Depends(get_rollback_service),
 ):
     """
     The player's Rollback for the year. If it is missing, out of date or failed, it is
     queued for computing and this returns `202` with its status instead.
+
+    With `queue=false` nothing is queued: the last finished Rollback is returned even if it
+    is out of date, or `404` if there is none. Use this for public pages.
     """
-    result = await service.get_player(auth.guild_id, thorny_id, year)
+    result = await service.get_player(auth.guild_id, thorny_id, year, queue=queue)
 
     if isinstance(result, RollbackStatusOut):
         return _accepted(result)

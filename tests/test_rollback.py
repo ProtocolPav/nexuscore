@@ -350,3 +350,37 @@ def test_queue_dedupes_and_reports_position():
         assert queue.position(a) == 2
 
     asyncio.run(run())
+
+
+# ---------- Public reads ----------
+
+class _FakeUsers:
+    async def fetch(self, guild_id, thorny_id):
+        class User:
+            gamertag = "Steve"
+            whitelist = "Steve"
+        return User()
+
+
+class _FakeRollbacks:
+    def __init__(self, row):
+        self.row = row
+
+    async def fetch_player_year(self, thorny_id, year):
+        return self.row
+
+
+class _NoQueue:
+    def __getattr__(self, name):
+        raise AssertionError(f"queue.{name} must not be used for a public read")
+
+
+def test_public_read_never_queues_a_missing_rollback():
+    from src.errors import NotFound
+
+    service = RollbackService(_FakeRollbacks(None), _FakeUsers(), None, _NoQueue(), date(2026, 12, 26))
+    try:
+        asyncio.run(service.get_player(1, 7, 2026, queue=False))
+    except NotFound:
+        return
+    raise AssertionError("expected NotFound")
