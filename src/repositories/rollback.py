@@ -33,6 +33,7 @@ ACTION_TYPES = "('mine', 'place', 'use', 'kill')"
 NETHER_DIMENSIONS = "('minecraft:the_nether', 'minecraft:nether')"
 END_DIMENSIONS = "('minecraft:the_end', 'minecraft:end')"
 OVERWORLD = "'minecraft:overworld'"
+OPEN_SESSION_LIMIT = "'24 hours'"
 
 VIEW_COLUMNS = {
     "opened": "opened_at",
@@ -47,21 +48,29 @@ def _sessions_sql(player: bool) -> str:
     into UTC clock hours, with the seconds played in each).
 
     Parameters: $1 guild_id, $2 window start, $3 window end and, if `player`, $4 thorny_id.
-    An open session counts until now.
+    A session without a disconnect counts until now, but for at most OPEN_SESSION_LIMIT,
+    so a disconnect lost to a crash does not count as months of playtime.
     """
     player_filter = "AND sv.thorny_id = $4" if player else ""
 
     return f"""
         sessions AS (
-            SELECT sv.thorny_id,
-                   greatest(sv.connect_time, $2::timestamptz) AS s,
-                   least(coalesce(sv.disconnect_time, now()), $3::timestamptz) AS e
-            FROM events.sessions_view sv
-            INNER JOIN users."user" u ON u.thorny_id = sv.thorny_id
-            WHERE u.guild_id = $1
-            AND sv.connect_time < $3::timestamptz
-            AND coalesce(sv.disconnect_time, now()) > $2::timestamptz
-            {player_filter}
+            SELECT clipped.thorny_id, clipped.s, clipped.e
+            FROM (
+                SELECT sv.thorny_id,
+                       greatest(sv.connect_time, $2::timestamptz) AS s,
+                       least(
+                           coalesce(sv.disconnect_time, least(now(), sv.connect_time + interval {OPEN_SESSION_LIMIT})),
+                           $3::timestamptz
+                       ) AS e
+                FROM events.sessions_view sv
+                INNER JOIN users."user" u ON u.thorny_id = sv.thorny_id
+                WHERE u.guild_id = $1
+                AND sv.connect_time < $3::timestamptz
+                AND coalesce(sv.disconnect_time, now()) > $2::timestamptz
+                {player_filter}
+            ) clipped
+            WHERE clipped.e > clipped.s
         ),
         hours AS (
             SELECT s.thorny_id,
