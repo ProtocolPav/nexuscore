@@ -141,6 +141,7 @@ src/
 ├── repositories/        # Database interaction layer (returns DB models)
 ├── services/            # Business logic layer (returns Out models)
 ├── routes/              # API route handlers (Router layer)
+├── tasks/               # Background loops started from the app lifespan (quests, rollback workers)
 ├── utils/               # Utility classes and functions
 └── errors.py            # Custom exception classes
 ```
@@ -209,7 +210,10 @@ async def create_quest(
 
 ## Testing
 
-There is currently no testing set up for this project.
+Unit tests for pure logic (no database) live in `tests/`. pytest is not a project dependency, so run them with:
+```bash
+uv run --with pytest pytest tests
+```
 
 ## Linting
 
