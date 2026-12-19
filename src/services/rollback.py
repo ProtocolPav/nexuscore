@@ -109,7 +109,8 @@ class RollbackService:
         return RollbackStatusOut(
             status=row.status,
             position=self.queue.position(key) or 0,
-            progress=row.progress,
+            # Stored as a 4-byte real, so round off its float noise
+            progress=round(row.progress, 3),
             error=row.error,
         )
 
