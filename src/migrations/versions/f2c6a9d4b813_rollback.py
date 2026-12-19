@@ -75,15 +75,18 @@ def upgrade() -> None:
         );
     """)
 
-    # Every Rollback query filters a player's interactions by time
-    op.execute("""
-        CREATE INDEX IF NOT EXISTS interactions_thorny_time_idx
-        ON events.interactions (thorny_id, "time");
-    """)
+    # Every Rollback query filters a player's interactions by time. Built
+    # concurrently so the server can keep logging interactions meanwhile.
+    with op.get_context().autocommit_block():
+        op.execute("""
+            CREATE INDEX CONCURRENTLY IF NOT EXISTS interactions_thorny_time_idx
+            ON events.interactions (thorny_id, "time");
+        """)
 
 
 def downgrade():
-    op.execute("DROP INDEX IF EXISTS events.interactions_thorny_time_idx;")
+    with op.get_context().autocommit_block():
+        op.execute("DROP INDEX CONCURRENTLY IF EXISTS events.interactions_thorny_time_idx;")
     op.execute("DROP TABLE rollback.view;")
     op.execute("DROP TABLE rollback.server_year;")
     op.execute("DROP TABLE rollback.player_year;")
