@@ -14,7 +14,8 @@ from src.dependencies.repositories import (
     get_user_repo,
     get_pin_repo,
     get_wiki_content_repo, get_wiki_page_repo, get_world_repo,
-    get_reward_repo
+    get_reward_repo,
+    get_rollback_repo,
 )
 from src.repositories.guild import GuildRepository
 from src.repositories.quests.daily_quest import DailyQuestRepository
@@ -26,6 +27,7 @@ from src.repositories.quests.quest import QuestRepository
 from src.repositories.quests.quest_progress import QuestProgressRepository
 from src.repositories.quests.quest_statistics import QuestStatisticsRepository
 from src.repositories.quests.reward import RewardRepository
+from src.repositories.rollback import RollbackRepository
 from src.repositories.user import UserRepository
 from src.repositories.pin import PinRepository
 from src.repositories.wiki.content import ContentRepository
@@ -38,9 +40,11 @@ from src.services.project import ProjectService
 from src.services.pin import PinService
 from src.services.quest import QuestService
 from src.services.quest_progress import QuestProgressService
+from src.services.rollback import RollbackService
 from src.services.user import UserService
 from src.services.wiki import WikiService
 from src.services.world import WorldService
+from src.utils.rollback_queue import rollback_queue
 
 
 def get_guild_service(
@@ -99,6 +103,16 @@ def get_daily_quest_service(
         settings.DAILY_QUEST_DURATION_HOURS,
     )
 
+def get_rollback_service(
+        rollback_repo: RollbackRepository = Depends(get_rollback_repo),
+        user_repo: UserRepository = Depends(get_user_repo),
+        guild_repo: GuildRepository = Depends(get_guild_repo),
+) -> RollbackService:
+    return RollbackService(
+        rollback_repo, user_repo, guild_repo, rollback_queue,
+        settings.ROLLBACK_DATA_UNTIL, settings.ROLLBACK_ENABLED,
+    )
+
 
 # Builders for use outside of a request, e.g. background tasks
 
@@ -119,6 +133,12 @@ def build_daily_quest_service(database: Database) -> DailyQuestService:
         DailyTemplateRepository(database), DailyQuestRepository(database),
         build_quest_service(database), build_quest_progress_service(database),
         UserRepository(database), settings.DAILY_QUEST_DURATION_HOURS,
+    )
+
+def build_rollback_service(database: Database) -> RollbackService:
+    return RollbackService(
+        RollbackRepository(database), UserRepository(database), GuildRepository(database), rollback_queue,
+        settings.ROLLBACK_DATA_UNTIL, settings.ROLLBACK_ENABLED,
     )
 
 def get_wiki_service(

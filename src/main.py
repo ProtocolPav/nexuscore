@@ -14,6 +14,7 @@ from src.routes import api_router
 from src.routes.auth import auth_router
 from src.settings import settings
 from src.tasks.quests import quest_maintenance_loop
+from src.tasks.rollback import rollback_workers
 from telemetry import setup_telemetry
 
 
@@ -25,13 +26,15 @@ async def lifespan(app: FastAPI):
     await db.init_pool()
 
     quest_task = asyncio.create_task(quest_maintenance_loop()) if settings.QUEST_TASKS_ENABLED else None
+    rollback_task = asyncio.create_task(rollback_workers()) if settings.ROLLBACK_ENABLED else None
 
     yield
 
-    if quest_task:
-        quest_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await quest_task
+    for task in (quest_task, rollback_task):
+        if task:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
 
     await db.close_pool()
 

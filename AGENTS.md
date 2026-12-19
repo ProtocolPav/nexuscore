@@ -49,6 +49,9 @@ Optional:
 - `QUEST_TASKS_INTERVAL_SECONDS` - How often the quest background loop runs (default: 60)
 - `DAILY_QUEST_DURATION_HOURS` - How long each daily quest runs from its UTC midnight start, 24-48. Over 24, consecutive dailies overlap so players can finish the previous day's quest (default: 30)
 - `DAILY_QUEST_BACKLOG_DAYS` - How many days of daily quests to keep generated, including today, so admins can customise upcoming ones (default: 7)
+- `ROLLBACK_ENABLED` - Serve the yearly Rollback (year in review) routes and run its compute workers (default: true)
+- `ROLLBACK_DATA_UNTIL` - Last UTC day (inclusive) of data that goes into the Rollback, `YYYY-MM-DD` (default: 2026-12-26)
+- `ROLLBACK_WORKERS` - How many Rollbacks are computed at the same time (default: 2)
 
 ## Code Style Guidelines
 
@@ -138,6 +141,7 @@ src/
 ├── repositories/        # Database interaction layer (returns DB models)
 ├── services/            # Business logic layer (returns Out models)
 ├── routes/              # API route handlers (Router layer)
+├── tasks/               # Background loops started from the app lifespan (quests, rollback workers)
 ├── utils/               # Utility classes and functions
 └── errors.py            # Custom exception classes
 ```
@@ -206,7 +210,10 @@ async def create_quest(
 
 ## Testing
 
-There is currently no testing set up for this project.
+Unit tests for pure logic (no database) live in `tests/`. pytest is not a project dependency, so run them with:
+```bash
+uv run --with pytest pytest tests
+```
 
 ## Linting
 
