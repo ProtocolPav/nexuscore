@@ -49,6 +49,7 @@ from src.utils.rollback import (
     build_title,
     choose_title,
     cutoff_for,
+    find_nemesis,
     hidden_slides,
     is_stale,
     longest_streak,
@@ -474,8 +475,7 @@ class RollbackService:
                 deaths=metrics.deaths,
                 percentile=baseline.percentile("respawner", metrics.deaths),
                 causes=causes,
-                # Mob causes are namespaced IDs, e.g. `minecraft:zombie`, unlike `fire` or `fall`
-                nemesis=next((c for c in causes if ":" in c.cause), None),
+                nemesis=find_nemesis(causes),
                 worst_day=results["worst_day"],
             ),
             dimensions=DimensionsOut(overworld=overworld, nether=nether, the_end=the_end),

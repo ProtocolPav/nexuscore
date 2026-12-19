@@ -2,13 +2,13 @@ import asyncio
 from datetime import date, datetime, timedelta, timezone
 
 from src.models.rollback import (
-    BestiaryOut, BuildingOut, CrewMateOut, CrewOut, DeathsOut, DepthBandOut, DimensionsOut, FirstLoginOut,
+    BestiaryOut, BuildingOut, CauseCount, CrewMateOut, CrewOut, DeathsOut, DepthBandOut, DimensionsOut, FirstLoginOut,
     MainHandOut, MiningOut, MobCount, PlayerMetrics, PlaytimeOut, ProjectsOut, QuestsOut, ReferenceCount, RollbackDataOut,
     RollbackPlayerDB, TerritoryOut,
 )
 from src.services.rollback import RollbackService
 from src.utils.rollback import (
-    Baseline, block_color, build_banner, build_title, choose_title, cutoff_for, hidden_slides, is_stale,
+    Baseline, block_color, find_nemesis, normalize_cause, build_banner, build_title, choose_title, cutoff_for, hidden_slides, is_stale,
     longest_streak, percentile, rarest_kill, title_counts, year_window,
 )
 from src.utils.rollback_queue import RollbackQueue
@@ -187,6 +187,34 @@ def test_rarest_kill():
     assert (rarest.mob, rarest.players) == ("minecraft:warden", 2)
     assert rarest_kill([], killers) is None
     assert rarest_kill(mobs, {}) is None
+
+
+# ---------- Deaths ----------
+
+def test_normalize_cause():
+    assert normalize_cause("minecraft:zombie") == "zombie"
+    assert normalize_cause("entityExplosion") == "entity_explosion"
+    assert normalize_cause("fire_tick") == "fire_tick"
+    assert normalize_cause("Zombie") == "zombie"
+
+
+def test_nemesis_is_the_top_mob_cause():
+    causes = [CauseCount(cause="fall", count=9), CauseCount(cause="entityExplosion", count=7),
+              CauseCount(cause="zombie", count=3), CauseCount(cause="skeleton", count=3),
+              CauseCount(cause="minecraft:skeleton", count=1)]
+
+    nemesis = find_nemesis(causes)
+    assert (nemesis.cause, nemesis.count) == ("minecraft:skeleton", 4)
+
+
+def test_nemesis_ties_go_to_the_first_cause():
+    causes = [CauseCount(cause="zombie", count=3), CauseCount(cause="creeper", count=3)]
+    assert find_nemesis(causes).cause == "minecraft:zombie"
+
+
+def test_no_nemesis_without_mob_deaths():
+    assert find_nemesis([CauseCount(cause="fall", count=2), CauseCount(cause="lava", count=1)]) is None
+    assert find_nemesis([]) is None
 
 
 # ---------- Banner ----------

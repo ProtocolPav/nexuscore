@@ -2,6 +2,7 @@
 The pure parts of the Rollback (year in review): the year window, staleness, percentiles,
 titles, banners and hidden slides. Nothing here touches the database.
 """
+import re
 from bisect import bisect_left
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from typing import Optional
 from src.models.rollback import (
     BannerLayerOut,
     BannerOut,
+    CauseCount,
     DimensionsOut,
     MobCount,
     DyeColor,
@@ -219,6 +221,45 @@ def rarest_kill(mobs: list[MobCount], mob_killers: dict[str, int]) -> Optional[R
 
     mob = min(known, key=lambda m: (mob_killers[m], m))
     return RarestKillOut(mob=mob, players=mob_killers[mob])
+
+
+# ---------- Deaths ----------
+
+# Death causes that are not a mob, after `normalize_cause`
+NON_MOB_CAUSES = frozenset({
+    "anvil", "block_explosion", "campfire", "charging", "contact", "drowning", "entity_attack",
+    "entity_explosion", "fall", "falling_block", "fire", "fire_tick", "fireworks", "fly_into_wall",
+    "freezing", "lava", "lightning", "mace_smash", "magic", "magma", "none", "override", "piston",
+    "projectile", "ram_attack", "self_destruct", "sonic_boom", "soul_campfire", "stalactite",
+    "stalagmite", "starve", "suffocation", "suicide", "temperature", "thorns", "void", "wither",
+    "suffocate", "drown", "burn", "explosion", "generic",
+})
+
+
+def normalize_cause(cause: str) -> str:
+    """`minecraft:entityExplosion` -> `entity_explosion`"""
+    name = cause.strip().removeprefix("minecraft:")
+    name = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name)
+    return name.replace(" ", "_").lower()
+
+
+def find_nemesis(causes: list[CauseCount]) -> Optional[CauseCount]:
+    """
+    The mob that killed the player most, as `minecraft:<mob>`. Death causes are mostly
+    bare (`fire`, `zombie`), so any cause that is not a known non-mob cause is a mob.
+    """
+    mobs: dict[str, int] = {}
+    for cause in causes:
+        name = normalize_cause(cause.cause)
+        if name and name not in NON_MOB_CAUSES:
+            mobs[name] = mobs.get(name, 0) + cause.count
+
+    if not mobs:
+        return None
+
+    # Ties go to the mob that comes first, as `causes` is sorted
+    name = max(mobs, key=lambda m: mobs[m])
+    return CauseCount(cause=f"minecraft:{name}", count=mobs[name])
 
 
 # ---------- Banner ----------
