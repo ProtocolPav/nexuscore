@@ -67,6 +67,9 @@ MAX_ERROR_LENGTH = 500
 
 # One baseline computation per guild and year at a time, shared by every service instance
 _baseline_locks: dict[tuple[int, int], asyncio.Lock] = {}
+# Baselines being computed in the background for a request, and the last one's error
+_baseline_tasks: dict[tuple[int, int], asyncio.Task] = {}
+_baseline_failures: dict[tuple[int, int], tuple[datetime, str]] = {}
 
 
 def _utc_now() -> datetime:
@@ -243,13 +246,63 @@ class RollbackService:
 
             return await self.rollback_repo.save_server_year(guild_id, year, cutoff, ROLLBACK_VERSION, data)
 
+    async def _warm_baseline(self, guild_id: int, year: int, cutoff: date) -> None:
+        key = (guild_id, year)
+        try:
+            await self.ensure_baseline(guild_id, year, cutoff)
+            _baseline_failures.pop(key, None)
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.exception("Rollback baseline %s failed", key)
+            _baseline_failures[key] = (_utc_now(), f"{type(e).__name__}: {e}"[:MAX_ERROR_LENGTH])
+
+    def _baseline_status(self, guild_id: int, year: int, cutoff: date) -> RollbackStatusOut:
+        """
+        Starts computing the baseline in the background, unless it already is,
+        and says where it is at. A failed baseline is retried after FAILED_RETRY_AFTER.
+        """
+        key = (guild_id, year)
+
+        failure = _baseline_failures.get(key)
+        if failure and _utc_now() - failure[0] < FAILED_RETRY_AFTER:
+            return RollbackStatusOut(status="failed", position=0, progress=0, error=failure[1])
+
+        task = _baseline_tasks.get(key)
+        if task is None or task.done():
+            _baseline_tasks[key] = asyncio.create_task(self._warm_baseline(guild_id, year, cutoff))
+
+        lock = _baseline_locks.get(key)
+        computing = lock is not None and lock.locked()
+        return RollbackStatusOut(status="computing" if computing else "queued", position=0, progress=0)
+
+    async def warm_baselines(self) -> None:
+        """
+        Computes the current year's baseline of every active guild that is missing or stale,
+        so no request has to wait for one. Run by the workers on startup and periodically,
+        which catches the cut-off moving.
+        """
+        year = self.data_until.year
+        cutoff = cutoff_for(year, self.data_until, _utc_now().date()) if self.enabled else None
+        if cutoff is None:
+            return
+
+        for guild_id in await self.rollback_repo.fetch_guild_ids():
+            await self._warm_baseline(guild_id, year, cutoff)
+
     @traced
-    async def get_server(self, guild_id: int, year: int) -> RollbackServerOut:
+    async def get_server(self, guild_id: int, year: int) -> RollbackServerOut | RollbackStatusOut:
+        """
+        The server's year, or while its baseline is missing or stale, the baseline's status
+        (and it is computed in the background).
+        """
         span = trace.get_current_span()
         span.set_attribute("guild.id", guild_id)
 
         cutoff = self._cutoff(year)
-        server = await self.ensure_baseline(guild_id, year, cutoff)
+        server = await self.rollback_repo.fetch_server_year(guild_id, year)
+        if server is None or is_stale(server.data_until, server.version, cutoff, ROLLBACK_VERSION):
+            return self._baseline_status(guild_id, year, cutoff)
 
         order = {t.key: i for i, t in enumerate(TITLES)}
         titles = sorted(

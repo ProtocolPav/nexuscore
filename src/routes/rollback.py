@@ -23,19 +23,32 @@ def _accepted(model: RollbackStatusOut) -> JSONResponse:
     return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=model.model_dump(mode='json'))
 
 
-@rollback_router.get('/{year}')
+@rollback_router.get(
+    '/{year}',
+    response_model=RollbackServerOut,
+    responses={status.HTTP_202_ACCEPTED: {
+        'model': RollbackStatusOut,
+        'description': "The server baseline is being computed in the background; poll until this returns 200",
+    }},
+)
 async def get_server_rollback(
         year: int,
         auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_READ]),
         service: RollbackService = Depends(get_rollback_service),
-) -> RollbackServerOut:
+):
     """
     The server's year: totals, the busiest day, the top cause of death, how many players
     won each title, and the hall of players who have finished their Rollback.
 
-    The first call after the data cut-off moves computes the server baseline, which can take a moment.
+    The baseline behind it is computed in the background, normally before anyone asks.
+    If it is missing or out of date, this returns `202` with its status instead.
     """
-    return await service.get_server(auth.guild_id, year)
+    result = await service.get_server(auth.guild_id, year)
+
+    if isinstance(result, RollbackStatusOut):
+        return _accepted(result)
+
+    return result
 
 
 @rollback_router.get(

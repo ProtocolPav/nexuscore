@@ -247,6 +247,14 @@ class RollbackRepository:
 
         return CauseCount.model_validate(dict(data)) if data else None
 
+    async def fetch_guild_ids(self) -> list[int]:
+        data = await self.db.fetch("""
+            SELECT guild_id FROM guilds.guild
+            WHERE active = true
+        """)
+
+        return [row['guild_id'] for row in data]
+
     async def fetch_mob_killers(self, guild_id: int, start: datetime, end: datetime) -> dict[str, int]:
         """How many different players killed each mob"""
         data = await self.db.fetch(f"""
