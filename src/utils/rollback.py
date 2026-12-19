@@ -175,10 +175,15 @@ def build_title(choice: TitleChoice, counts: dict[str, int], players: int, guild
     title = TITLES_BY_KEY[choice.key]
     value = choice.value if isinstance(choice.value, float) else int(choice.value)
 
+    reason = title.reason(choice.value)
+    share = round(choice.percentile * 100)
+    if share > 0:
+        reason += f", more than {share}% of {guild_name}"
+
     return TitleOut(
         key=title.key,
         name=title.name,
-        reason=f"{title.reason(choice.value)}, more than {round(choice.percentile * 100)}% of {guild_name}",
+        reason=reason,
         metric=title.metric,
         value=value,
         percentile=choice.percentile,

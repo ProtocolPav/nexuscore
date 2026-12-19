@@ -161,6 +161,9 @@ def test_title_counts_and_build_title():
     assert title.players == 3
     assert title.rarity == counts["deepslate_warden"]
 
+    lowest = build_title(choose_title(metrics(9), baseline), counts, len(baseline), "Everthorn")
+    assert lowest.reason == "Played for 0 hours"
+
 
 # ---------- Streaks ----------
 
