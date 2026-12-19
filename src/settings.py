@@ -1,3 +1,5 @@
+from datetime import date
+
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
@@ -22,5 +24,9 @@ class Settings(BaseSettings):
     DAILY_QUEST_BACKLOG_DAYS: int = 7
     # Over 24 hours, consecutive daily quests overlap
     DAILY_QUEST_DURATION_HOURS: int = Field(default=30, ge=24, le=48)
+    ROLLBACK_ENABLED: bool = True
+    # Last day (inclusive, UTC) of data that goes into a year's Rollback
+    ROLLBACK_DATA_UNTIL: date = date(2026, 12, 26)
+    ROLLBACK_WORKERS: int = Field(default=2, ge=1)
 
 settings = Settings()
