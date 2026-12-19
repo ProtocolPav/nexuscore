@@ -399,4 +399,4 @@ class RollbackServerOut(BaseModel):
     busiest_day: Optional[BusiestDayOut] = None
     top_death_cause: Optional[CauseCount] = None
     titles: list[TitleCount]
-    hall: list[HallEntryOut] = Field(description="Experimental. Players whose Rollback is ready and who finished it")
+    hall: list[HallEntryOut] = Field(description="Experimental. Players who finished watching their Rollback")

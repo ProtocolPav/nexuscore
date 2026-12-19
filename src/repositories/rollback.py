@@ -671,7 +671,10 @@ class RollbackRepository:
         return [RollbackPlayerDB.model_validate(dict(row)) for row in data]
 
     async def fetch_hall(self, guild_id: int, year: int) -> list[tuple[RollbackPlayerDB, Optional[str]]]:
-        """Ready Rollbacks that their player finished watching, with the player's gamertag"""
+        """
+        Rollbacks that their player finished watching, with the player's gamertag. Any status,
+        so a player does not drop out while their Rollback is recomputed, as long as it has a banner.
+        """
         data = await self.db.fetch("""
             SELECT py.*, coalesce(u.gamertag, u.whitelist, u.username) AS gamertag
             FROM rollback.player_year py
@@ -679,7 +682,8 @@ class RollbackRepository:
             INNER JOIN users."user" u ON u.thorny_id = py.thorny_id
             WHERE py.guild_id = $1
             AND py."year" = $2
-            AND py.status = 'ready'
+            AND py.banner IS NOT NULL
+            AND py.title IS NOT NULL
             AND v.completed_at IS NOT NULL
             ORDER BY v.completed_at
         """, guild_id, year)
