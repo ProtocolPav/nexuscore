@@ -158,7 +158,7 @@ def test_title_counts_and_build_title():
     assert title.key == "deepslate_warden"
     assert title.name == "Deepslate Warden"
     assert title.metric == "blocks_mined"
-    assert title.reason == "Mined 1,000 blocks, more than 67% of Everthorn"
+    assert title.reason == "Mined 1,000 blocks, more than 66% of Everthorn"
     assert title.players == 3
     assert title.rarity == counts["deepslate_warden"]
 

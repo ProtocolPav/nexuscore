@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, Security
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Security
 from fastapi.responses import JSONResponse
 from starlette import status
 
@@ -18,6 +20,8 @@ from src.services.rollback import RollbackService
 
 rollback_router = APIRouter(prefix='/guilds/me/rollback', tags=['Rollback'])
 
+Year = Annotated[int, Path(ge=2020, le=2100, description="The year of the Rollback", examples=[2026])]
+
 
 def _accepted(model: RollbackStatusOut) -> JSONResponse:
     return JSONResponse(status_code=status.HTTP_202_ACCEPTED, content=model.model_dump(mode='json'))
@@ -32,7 +36,7 @@ def _accepted(model: RollbackStatusOut) -> JSONResponse:
     }},
 )
 async def get_server_rollback(
-        year: int,
+        year: Year,
         auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_READ]),
         service: RollbackService = Depends(get_rollback_service),
 ):
@@ -60,7 +64,7 @@ async def get_server_rollback(
     }},
 )
 async def get_player_rollback(
-        year: int,
+        year: Year,
         thorny_id: int,
         auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_MEMBERS_READ]),
         service: RollbackService = Depends(get_rollback_service),
@@ -82,7 +86,7 @@ async def get_player_rollback(
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def compute_player_rollback(
-        year: int,
+        year: Year,
         thorny_id: int,
         auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_MEMBERS_WRITE]),
         service: RollbackService = Depends(get_rollback_service),
@@ -96,7 +100,7 @@ async def compute_player_rollback(
 
 @rollback_router.post('/{year}/users/{thorny_id}/view')
 async def record_rollback_view(
-        year: int,
+        year: Year,
         thorny_id: int,
         body: ViewIn,
         auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_MEMBERS_WRITE]),

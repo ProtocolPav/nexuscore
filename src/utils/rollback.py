@@ -2,6 +2,7 @@
 The pure parts of the Rollback (year in review): the year window, staleness, percentiles,
 titles, banners and hidden slides. Nothing here touches the database.
 """
+import math
 import re
 from bisect import bisect_left
 from collections.abc import Callable
@@ -181,7 +182,8 @@ def build_title(choice: TitleChoice, counts: dict[str, int], players: int, guild
     value = choice.value if isinstance(choice.value, float) else int(choice.value)
 
     reason = title.reason(choice.value)
-    share = round(choice.percentile * 100)
+    # "More than" must hold, so round down. The epsilon keeps e.g. 0.29 * 100 from flooring to 28
+    share = math.floor(choice.percentile * 100 + 1e-9)
     if share > 0:
         reason += f", more than {share}% of {guild_name}"
 
