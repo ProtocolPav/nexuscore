@@ -292,21 +292,31 @@ def normalize_cause(cause: str) -> str:
 
 def find_nemesis(causes: list[CauseCount]) -> Optional[CauseCount]:
     """
-    The mob that killed the player most, as `minecraft:<mob>`. Death causes are mostly
-    bare (`fire`, `zombie`), so any cause that is not a known non-mob cause is a mob.
+    The mob or player that killed the player most. Mobs come back as `minecraft:<mob>`,
+    players as their gamertag with their xuid. Death causes are mostly bare (`fire`,
+    `zombie`), so any cause that is not a known non-mob cause and not a player is a mob.
     """
-    mobs: dict[str, int] = {}
+    # Keyed by mob or by xuid, kept in first-seen order. A player keeps the spelling of their
+    # most common cause, as `causes` is sorted
+    killers: dict[str, CauseCount] = {}
     for cause in causes:
-        name = normalize_cause(cause.cause)
-        if name and name not in NON_MOB_CAUSES:
-            mobs[name] = mobs.get(name, 0) + cause.count
+        if cause.xuid:
+            key, label = f"xuid:{cause.xuid}", cause.cause
+        else:
+            name = normalize_cause(cause.cause)
+            if not name or name in NON_MOB_CAUSES:
+                continue
+            key = label = f"minecraft:{name}"
 
-    if not mobs:
+        seen = killers.get(key)
+        killers[key] = CauseCount(cause=seen.cause if seen else label, count=(seen.count if seen else 0) + cause.count,
+                                  xuid=cause.xuid)
+
+    if not killers:
         return None
 
-    # Ties go to the mob that comes first, as `causes` is sorted
-    name = max(mobs, key=lambda m: mobs[m])
-    return CauseCount(cause=f"minecraft:{name}", count=mobs[name])
+    # Ties go to the killer that comes first, as `causes` is sorted
+    return max(killers.values(), key=lambda killer: killer.count)
 
 
 # ---------- Banner ----------
