@@ -274,6 +274,7 @@ class RollbackPlayerDB(BaseModel):
     data_until: Optional[date] = None
     computed_at: Optional[datetime] = None
     version: int
+    attempts: int = 0
 
     @model_validator(mode='before')
     @classmethod

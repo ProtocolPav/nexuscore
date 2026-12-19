@@ -71,8 +71,8 @@ def test_staleness():
 
 
 def _row(status: str, **values) -> RollbackPlayerDB:
-    return RollbackPlayerDB(thorny_id=1, year=2026, guild_id=1, status=status, progress=0, version=1,
-                            data_until=date(2026, 12, 26), **values)
+    values.setdefault("data_until", date(2026, 12, 26))
+    return RollbackPlayerDB(thorny_id=1, year=2026, guild_id=1, status=status, progress=0, version=1, **values)
 
 
 def test_needs_compute():
@@ -84,8 +84,28 @@ def test_needs_compute():
     assert RollbackService._needs_compute(_row("ready"), date(2026, 12, 27))
     assert not RollbackService._needs_compute(_row("queued"), cutoff)
     assert not RollbackService._needs_compute(_row("computing"), cutoff)
-    assert not RollbackService._needs_compute(_row("failed", computed_at=now), cutoff)
-    assert RollbackService._needs_compute(_row("failed", computed_at=now - timedelta(minutes=5)), cutoff)
+    assert not RollbackService._needs_compute(_row("failed", attempts=1, computed_at=now), cutoff)
+    assert RollbackService._needs_compute(_row("failed", attempts=1, computed_at=now - timedelta(minutes=5)), cutoff)
+
+
+def test_failed_retries_back_off_then_stop():
+    cutoff = date(2026, 12, 26)
+    now = datetime.now(timezone.utc)
+
+    def due(attempts: int, ago: timedelta, data_until: date = cutoff) -> bool:
+        return RollbackService._needs_compute(
+            _row("failed", attempts=attempts, computed_at=now - ago, data_until=data_until), cutoff
+        )
+
+    assert not due(1, timedelta(seconds=20))
+    assert due(1, timedelta(seconds=31))
+    assert not due(2, timedelta(seconds=90))
+    assert due(2, timedelta(minutes=3))
+    assert not due(3, timedelta(minutes=9))
+    assert due(3, timedelta(minutes=11))
+    assert not due(4, timedelta(days=3))
+    # A new cut-off starts over
+    assert due(4, timedelta(seconds=1), data_until=date(2026, 12, 25))
 
 
 # ---------- Percentiles and titles ----------

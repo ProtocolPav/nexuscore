@@ -53,6 +53,7 @@ from src.utils.rollback import (
     hidden_slides,
     is_stale,
     longest_streak,
+    needs_compute,
     rarest_kill,
     title_counts,
     year_window,
@@ -62,7 +63,7 @@ from src.utils.tracing import traced
 
 logger = logging.getLogger(__name__)
 
-# A failed Rollback is only retried once it has been failed for this long
+# A failed baseline is only retried once it has been failed for this long
 FAILED_RETRY_AFTER = timedelta(seconds=30)
 MAX_ERROR_LENGTH = 500
 
@@ -124,13 +125,8 @@ class RollbackService:
         if row is None:
             return True
 
-        if row.status == "ready":
-            return is_stale(row.data_until, row.version, cutoff, ROLLBACK_VERSION)
-
-        if row.status == "failed":
-            return row.computed_at is None or _utc_now() - row.computed_at >= FAILED_RETRY_AFTER
-
-        return False
+        return needs_compute(row.status, row.data_until, row.version, row.attempts, row.computed_at,
+                             cutoff, ROLLBACK_VERSION, _utc_now())
 
     async def _queue(
             self, guild_id: int, thorny_id: int, year: int, cutoff: date, row: Optional[RollbackPlayerDB]
@@ -138,7 +134,9 @@ class RollbackService:
         key = (guild_id, thorny_id, year)
 
         if self._needs_compute(row, cutoff):
-            row = await self.rollback_repo.queue_player_year(guild_id, thorny_id, year)
+            # Failures only count against the same cut-off and version
+            fresh_start = row is None or is_stale(row.data_until, row.version, cutoff, ROLLBACK_VERSION)
+            row = await self.rollback_repo.queue_player_year(guild_id, thorny_id, year, reset_attempts=fresh_start)
             self.queue.put(key)
         elif row.status in ("queued", "computing") and not self.queue.contains(key):
             # Left behind, e.g. by a restart
@@ -346,7 +344,8 @@ class RollbackService:
         except Exception as e:
             logger.exception("Rollback %s failed", key)
             error = f"{type(e).__name__}: {e}"[:MAX_ERROR_LENGTH]
-            await self.rollback_repo.set_failed(thorny_id, year, error)
+            cutoff = cutoff_for(year, self.data_until, _utc_now().date())
+            await self.rollback_repo.set_failed(thorny_id, year, error, cutoff, ROLLBACK_VERSION)
 
     async def _compute_player(self, guild_id: int, thorny_id: int, year: int) -> None:
         cutoff = self._cutoff(year)

@@ -595,15 +595,24 @@ class RollbackRepository:
 
         return RollbackPlayerDB.model_validate(dict(data)) if data else None
 
-    async def queue_player_year(self, guild_id: int, thorny_id: int, year: int) -> RollbackPlayerDB:
-        """Marks the player's Rollback as queued, keeping any data already computed"""
+    async def queue_player_year(
+            self, guild_id: int, thorny_id: int, year: int, reset_attempts: bool
+    ) -> RollbackPlayerDB:
+        """
+        Marks the player's Rollback as queued, keeping any data already computed.
+        `reset_attempts` forgets earlier failures, e.g. because the cut-off moved.
+        """
         data = await self.db.fetchrow("""
             INSERT INTO rollback.player_year (thorny_id, "year", guild_id, status, progress, error)
             VALUES ($1, $2, $3, 'queued', 0, NULL)
             ON CONFLICT (thorny_id, "year") DO UPDATE
-            SET status = 'queued', progress = 0, error = NULL, guild_id = excluded.guild_id
+            SET status = 'queued',
+                progress = 0,
+                error = NULL,
+                guild_id = excluded.guild_id,
+                attempts = CASE WHEN $4 THEN 0 ELSE rollback.player_year.attempts END
             RETURNING *
-        """, thorny_id, year, guild_id)
+        """, thorny_id, year, guild_id, reset_attempts)
 
         return RollbackPlayerDB.model_validate(dict(data))
 
@@ -625,13 +634,24 @@ class RollbackRepository:
             AND "year" = $2
         """, thorny_id, year, progress)
 
-    async def set_failed(self, thorny_id: int, year: int, error: str) -> None:
+    async def set_failed(
+            self, thorny_id: int, year: int, error: str, data_until: Optional[date], version: int
+    ) -> None:
+        """
+        Marks the Rollback failed for this cut-off and version, and counts the attempt.
+        Any earlier data is kept, but a failed Rollback is not served.
+        """
         await self.db.execute("""
             UPDATE rollback.player_year
-            SET status = 'failed', error = $3, computed_at = now()
+            SET status = 'failed',
+                error = $3,
+                computed_at = now(),
+                data_until = $4,
+                version = $5,
+                attempts = attempts + 1
             WHERE thorny_id = $1
             AND "year" = $2
-        """, thorny_id, year, error)
+        """, thorny_id, year, error, data_until, version)
 
     async def save_ready(
             self,
@@ -655,6 +675,7 @@ class RollbackRepository:
                 hidden = $6,
                 data_until = $7,
                 version = $8,
+                attempts = 0,
                 computed_at = now()
             WHERE thorny_id = $1
             AND "year" = $2

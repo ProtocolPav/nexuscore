@@ -63,6 +63,50 @@ def is_stale(data_until: Optional[date], version: int, cutoff: date, current_ver
     return data_until != cutoff or version < current_version
 
 
+# Wait this long before retrying after the 1st, 2nd and 3rd failure in a row. After that a
+# Rollback is not retried until the cut-off or version changes
+RETRY_DELAYS = [timedelta(seconds=30), timedelta(minutes=2), timedelta(minutes=10)]
+
+
+def retry_delay(attempts: int) -> Optional[timedelta]:
+    """How long to wait after `attempts` failures in a row, None to stop retrying"""
+    if attempts <= 0:
+        return timedelta(0)
+
+    return RETRY_DELAYS[attempts - 1] if attempts <= len(RETRY_DELAYS) else None
+
+
+def needs_compute(
+        status: Optional[str],
+        data_until: Optional[date],
+        version: int,
+        attempts: int,
+        computed_at: Optional[datetime],
+        cutoff: date,
+        current_version: int,
+        now: datetime,
+) -> bool:
+    """
+    Whether a stored Rollback (status None when there is none) should be queued: it is
+    missing, stale, or failed and due a retry. Failures for an older cut-off or version are
+    always retried.
+    """
+    if status is None:
+        return True
+
+    if status in ("queued", "computing"):
+        return False
+
+    if is_stale(data_until, version, cutoff, current_version):
+        return True
+
+    if status == "failed":
+        delay = retry_delay(attempts)
+        return delay is not None and (computed_at is None or now - computed_at >= delay)
+
+    return False
+
+
 # ---------- Percentiles and titles ----------
 
 def percentile(value: float, sorted_values: list[float]) -> float:
