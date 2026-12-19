@@ -33,7 +33,8 @@ ACTION_TYPES = "('mine', 'place', 'use', 'kill')"
 NETHER_DIMENSIONS = "('minecraft:the_nether', 'minecraft:nether')"
 END_DIMENSIONS = "('minecraft:the_end', 'minecraft:end')"
 OVERWORLD = "'minecraft:overworld'"
-OPEN_SESSION_LIMIT = "'24 hours'"
+# The longest a session can count for when its disconnect is missing
+MISSING_DISCONNECT_LIMIT = "'24 hours'"
 
 VIEW_COLUMNS = {
     "opened": "opened_at",
@@ -48,27 +49,47 @@ def _sessions_sql(player: bool) -> str:
     into UTC clock hours, with the seconds played in each).
 
     Parameters: $1 guild_id, $2 window start, $3 window end and, if `player`, $4 thorny_id.
-    A session without a disconnect counts until now, but for at most OPEN_SESSION_LIMIT,
-    so a disconnect lost to a crash does not count as months of playtime.
+
+    Sessions are built from the connection events themselves, not `events.sessions_view`,
+    which pairs a connect with the next disconnect even when another connect comes first,
+    so one lost disconnect turned into days of playtime. Here a connect ends at the next
+    event: a disconnect ends it there, another connect (its disconnect was lost) ends it
+    there too but after at most MISSING_DISCONNECT_LIMIT, and with no next event it is
+    still open and runs until now, again for at most MISSING_DISCONNECT_LIMIT.
     """
-    player_filter = "AND sv.thorny_id = $4" if player else ""
+    player_filter = "AND c.thorny_id = $4" if player else ""
 
     return f"""
         sessions AS (
             SELECT clipped.thorny_id, clipped.s, clipped.e
             FROM (
-                SELECT sv.thorny_id,
-                       greatest(sv.connect_time, $2::timestamptz) AS s,
+                SELECT ev.thorny_id,
+                       greatest(ev."time", $2::timestamptz) AS s,
                        least(
-                           coalesce(sv.disconnect_time, least(now(), sv.connect_time + interval {OPEN_SESSION_LIMIT})),
+                           CASE
+                               WHEN ev.next_type = 'disconnect' THEN ev.next_time
+                               WHEN ev.next_type = 'connect'
+                                   THEN least(ev.next_time, ev."time" + interval {MISSING_DISCONNECT_LIMIT})
+                               ELSE least(now(), ev."time" + interval {MISSING_DISCONNECT_LIMIT})
+                           END,
                            $3::timestamptz
                        ) AS e
-                FROM events.sessions_view sv
-                INNER JOIN users."user" u ON u.thorny_id = sv.thorny_id
-                WHERE u.guild_id = $1
-                AND sv.connect_time < $3::timestamptz
-                AND coalesce(sv.disconnect_time, now()) > $2::timestamptz
-                {player_filter}
+                FROM (
+                    SELECT c.thorny_id,
+                           c."time",
+                           c.type,
+                           lead(c.type) OVER w AS next_type,
+                           lead(c."time") OVER w AS next_time
+                    FROM events.connections c
+                    INNER JOIN users."user" u ON u.thorny_id = c.thorny_id
+                    WHERE u.guild_id = $1
+                    AND c.ignored = false
+                    AND c."time" >= $2::timestamptz - interval {MISSING_DISCONNECT_LIMIT}
+                    AND c."time" < $3::timestamptz
+                    {player_filter}
+                    WINDOW w AS (PARTITION BY c.thorny_id ORDER BY c."time", c.connection_id)
+                ) ev
+                WHERE ev.type = 'connect'
             ) clipped
             WHERE clipped.e > clipped.s
         ),
