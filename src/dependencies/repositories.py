@@ -12,6 +12,7 @@ from src.repositories.quests.quest import QuestRepository
 from src.repositories.quests.quest_progress import QuestProgressRepository
 from src.repositories.quests.quest_statistics import QuestStatisticsRepository
 from src.repositories.quests.reward import RewardRepository
+from src.repositories.rollback import RollbackRepository
 from src.repositories.user import UserRepository
 from src.repositories.wiki.content import ContentRepository
 from src.repositories.wiki.page import PageRepository
@@ -93,3 +94,8 @@ def get_wiki_content_repo(
         database: Database = Depends(get_db),
 ) -> ContentRepository:
     return ContentRepository(database)
+
+def get_rollback_repo(
+        database: Database = Depends(get_db),
+) -> RollbackRepository:
+    return RollbackRepository(database)
