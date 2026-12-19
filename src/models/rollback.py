@@ -356,6 +356,7 @@ class ServerYearData(BaseModel):
     """What is stored in `rollback.server_year.data`"""
     players: list[PlayerMetrics]
     titles: dict[str, int] = Field(description="How many baseline players won each title")
+    mob_killers: dict[str, int] = Field(description="How many different players killed each mob", default={})
     totals: ServerTotals
     busiest_day: Optional[BusiestDayOut] = None
     top_death_cause: Optional[CauseCount] = None

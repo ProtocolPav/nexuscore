@@ -12,8 +12,10 @@ from src.models.rollback import (
     BannerLayerOut,
     BannerOut,
     DimensionsOut,
+    MobCount,
     DyeColor,
     PlayerMetrics,
+    RarestKillOut,
     RollbackDataOut,
     TitleKey,
     TitleOut,
@@ -205,6 +207,18 @@ def longest_streak(days: list[date]) -> int:
         previous = day
 
     return best
+
+
+# ---------- Bestiary ----------
+
+def rarest_kill(mobs: list[MobCount], mob_killers: dict[str, int]) -> Optional[RarestKillOut]:
+    """Of the mobs the player killed, the one the fewest players on the server killed"""
+    known = [m.mob for m in mobs if mob_killers.get(m.mob)]
+    if not known:
+        return None
+
+    mob = min(known, key=lambda m: (mob_killers[m], m))
+    return RarestKillOut(mob=mob, players=mob_killers[mob])
 
 
 # ---------- Banner ----------

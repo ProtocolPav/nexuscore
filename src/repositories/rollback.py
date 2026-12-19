@@ -17,7 +17,6 @@ from src.models.rollback import (
     MainHandItemOut,
     MobCount,
     PlayerMetrics,
-    RarestKillOut,
     ReferenceCount,
     RollbackPlayerDB,
     RollbackServerDB,
@@ -248,6 +247,17 @@ class RollbackRepository:
 
         return CauseCount.model_validate(dict(data)) if data else None
 
+    async def fetch_mob_killers(self, guild_id: int, start: datetime, end: datetime) -> dict[str, int]:
+        """How many different players killed each mob"""
+        data = await self.db.fetch(f"""
+            SELECT i.reference AS mob, count(DISTINCT i.thorny_id) AS players
+            {_interactions_sql(False)}
+            AND i.type = 'kill'
+            GROUP BY i.reference
+        """, guild_id, start, end)
+
+        return {row['mob']: row['players'] for row in data}
+
     async def count_projects_created(self, guild_id: int, start: date, until: date) -> int:
         return await self.db.fetchval("""
             SELECT count(*)
@@ -412,27 +422,6 @@ class RollbackRepository:
         """, guild_id, start, end, thorny_id)
 
         return [MobCount.model_validate(dict(row)) for row in data]
-
-    async def fetch_rarest_kill(
-            self, guild_id: int, start: datetime, end: datetime, thorny_id: int
-    ) -> Optional[RarestKillOut]:
-        """Of the mobs the player killed, the one the fewest players on the server killed"""
-        data = await self.db.fetchrow(f"""
-            WITH mine AS (
-                SELECT DISTINCT i.reference
-                {_interactions_sql(True)}
-                AND i.type = 'kill'
-            )
-            SELECT i.reference AS mob, count(DISTINCT i.thorny_id) AS players
-            {_interactions_sql(False)}
-            AND i.type = 'kill'
-            AND i.reference IN (SELECT reference FROM mine)
-            GROUP BY i.reference
-            ORDER BY players, mob
-            LIMIT 1
-        """, guild_id, start, end, thorny_id)
-
-        return RarestKillOut.model_validate(dict(data)) if data else None
 
     async def fetch_death_causes(self, guild_id: int, start: datetime, end: datetime, thorny_id: int) -> list[CauseCount]:
         data = await self.db.fetch(f"""

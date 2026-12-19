@@ -52,6 +52,7 @@ from src.utils.rollback import (
     hidden_slides,
     is_stale,
     longest_streak,
+    rarest_kill,
     title_counts,
     year_window,
 )
@@ -235,6 +236,7 @@ class RollbackService:
                 players=baseline.players,
                 titles=title_counts(baseline),
                 totals=totals,
+                mob_killers=await self.rollback_repo.fetch_mob_killers(guild_id, start, end),
                 busiest_day=await self.rollback_repo.fetch_busiest_day(guild_id, start, end),
                 top_death_cause=await self.rollback_repo.fetch_top_death_cause(guild_id, start, end),
             )
@@ -320,7 +322,6 @@ class RollbackService:
         step("palette", lambda: repo.fetch_palette(*args))
         step("main_hand", lambda: repo.fetch_main_hand(*args))
         step("kills", lambda: repo.fetch_kills(*args))
-        step("rarest_kill", lambda: repo.fetch_rarest_kill(*args))
         step("causes", lambda: repo.fetch_death_causes(*args))
         step("worst_day", lambda: repo.fetch_worst_day(*args))
         step("heatmap", lambda: repo.fetch_heatmap(*args))
@@ -340,7 +341,7 @@ class RollbackService:
         metrics_rows: list[PlayerMetrics] = results["metrics"]
         metrics = metrics_rows[0] if metrics_rows else PlayerMetrics(thorny_id=thorny_id)
 
-        data = self._build_data(year, cutoff, metrics, baseline, results)
+        data = self._build_data(year, cutoff, metrics, baseline, server.data.mob_killers, results)
         choice = choose_title(metrics, baseline)
         title = build_title(choice, server.data.titles, len(baseline), results["guild"].name)
         banner = build_banner(title.key, data)
@@ -357,7 +358,12 @@ class RollbackService:
 
     @staticmethod
     def _build_data(
-            year: int, cutoff: date, metrics: PlayerMetrics, baseline: Baseline, results: dict
+            year: int,
+            cutoff: date,
+            metrics: PlayerMetrics,
+            baseline: Baseline,
+            mob_killers: dict[str, int],
+            results: dict,
     ) -> RollbackDataOut:
         first_login, first_action = results["first_login"]
         daily: dict[str, int] = results["daily"]
@@ -409,7 +415,7 @@ class RollbackService:
                 kills=metrics.kills,
                 percentile=baseline.percentile("bladesong", metrics.kills),
                 mobs=kills,
-                rarest_kill=results["rarest_kill"],
+                rarest_kill=rarest_kill(kills, mob_killers),
             ),
             deaths=DeathsOut(
                 deaths=metrics.deaths,

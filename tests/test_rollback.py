@@ -3,13 +3,13 @@ from datetime import date, datetime, timedelta, timezone
 
 from src.models.rollback import (
     BestiaryOut, BuildingOut, CrewMateOut, CrewOut, DeathsOut, DepthBandOut, DimensionsOut, FirstLoginOut,
-    MainHandOut, MiningOut, PlayerMetrics, PlaytimeOut, ProjectsOut, QuestsOut, ReferenceCount, RollbackDataOut,
+    MainHandOut, MiningOut, MobCount, PlayerMetrics, PlaytimeOut, ProjectsOut, QuestsOut, ReferenceCount, RollbackDataOut,
     RollbackPlayerDB, TerritoryOut,
 )
 from src.services.rollback import RollbackService
 from src.utils.rollback import (
     Baseline, block_color, build_banner, build_title, choose_title, cutoff_for, hidden_slides, is_stale,
-    longest_streak, percentile, title_counts, year_window,
+    longest_streak, percentile, rarest_kill, title_counts, year_window,
 )
 from src.utils.rollback_queue import RollbackQueue
 
@@ -174,6 +174,19 @@ def test_longest_streak():
     assert longest_streak(days) == 3
     assert longest_streak(list(reversed(days)) + [date(2026, 1, 2)]) == 3
     assert longest_streak([date(2026, 12, 31), date(2027, 1, 1)]) == 2
+
+
+# ---------- Bestiary ----------
+
+def test_rarest_kill():
+    mobs = [MobCount(mob="minecraft:zombie", count=50), MobCount(mob="minecraft:warden", count=1),
+            MobCount(mob="minecraft:wither", count=1)]
+    killers = {"minecraft:zombie": 40, "minecraft:warden": 2, "minecraft:wither": 2}
+
+    rarest = rarest_kill(mobs, killers)
+    assert (rarest.mob, rarest.players) == ("minecraft:warden", 2)
+    assert rarest_kill([], killers) is None
+    assert rarest_kill(mobs, {}) is None
 
 
 # ---------- Banner ----------
