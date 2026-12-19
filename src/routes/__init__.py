@@ -8,6 +8,7 @@ from src.routes.project import projects_router
 from src.routes.user import members_router
 from src.routes.quests import quests_router
 from src.routes.quest_progress import quest_progress_router
+from src.routes.rollback import rollback_router
 from src.routes.wiki import wiki_router
 from src.routes.world import world_router
 
@@ -28,3 +29,4 @@ api_router.include_router(quest_progress_router)
 api_router.include_router(world_router)
 api_router.include_router(wiki_router)
 api_router.include_router(image_router)
+api_router.include_router(rollback_router)
