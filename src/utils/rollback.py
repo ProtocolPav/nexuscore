@@ -58,7 +58,8 @@ def year_window(year: int, cutoff: date) -> tuple[datetime, datetime]:
 
 
 def is_stale(data_until: Optional[date], version: int, cutoff: date, current_version: int) -> bool:
-    return data_until is None or data_until < cutoff or version < current_version
+    # Any move of the cut-off counts, also an earlier one (e.g. ROLLBACK_DATA_UNTIL was lowered)
+    return data_until != cutoff or version < current_version
 
 
 # ---------- Percentiles and titles ----------

@@ -67,6 +67,7 @@ def test_staleness():
     assert is_stale(date(2026, 12, 25), 1, date(2026, 12, 26), 1)
     assert is_stale(date(2026, 12, 26), 0, date(2026, 12, 26), 1)
     assert not is_stale(date(2026, 12, 26), 1, date(2026, 12, 26), 1)
+    assert is_stale(date(2026, 12, 26), 1, date(2026, 12, 20), 1)
 
 
 def _row(status: str, **values) -> RollbackPlayerDB:
