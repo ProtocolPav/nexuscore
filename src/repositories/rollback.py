@@ -433,11 +433,20 @@ class RollbackRepository:
 
     async def fetch_death_causes(self, guild_id: int, start: datetime, end: datetime, thorny_id: int) -> list[CauseCount]:
         data = await self.db.fetch(f"""
-            SELECT i.reference AS cause, count(*) AS count
-            {_interactions_sql(True)}
-            AND i.type = 'die'
-            GROUP BY i.reference
-            ORDER BY count DESC, cause
+            WITH causes AS (
+                SELECT i.reference AS cause, count(*) AS count
+                {_interactions_sql(True)}
+                AND i.type = 'die'
+                GROUP BY i.reference
+            )
+            -- A cause that is another player's gamertag was a PvP death: add their xuid for the head
+            SELECT c.cause, c.count,
+                   (SELECT p.xuid FROM users."user" p
+                    WHERE p.guild_id = $1 AND p.thorny_id <> $4
+                    AND lower(p.gamertag) = lower(c.cause) AND p.xuid IS NOT NULL
+                    ORDER BY p.thorny_id DESC LIMIT 1) AS xuid
+            FROM causes c
+            ORDER BY c.count DESC, c.cause
         """, guild_id, start, end, thorny_id)
 
         return [CauseCount.model_validate(dict(row)) for row in data]
@@ -541,7 +550,7 @@ class RollbackRepository:
                 WHERE o.thorny_id <> $4
                 GROUP BY o.thorny_id
             )
-            SELECT o.thorny_id, coalesce(u.gamertag, u.whitelist, u.username) AS gamertag, o.overlap_seconds
+            SELECT o.thorny_id, coalesce(u.gamertag, u.whitelist, u.username) AS gamertag, u.xuid, o.overlap_seconds
             FROM overlap o
             INNER JOIN users."user" u ON u.thorny_id = o.thorny_id
             WHERE o.overlap_seconds > 0

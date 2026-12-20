@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from src.models.rollback import (
     BestiaryOut, BuildingOut, CauseCount, CrewMateOut, CrewOut, DeathsOut, DepthBandOut, DimensionsOut, FirstLoginOut,
     MainHandOut, MiningOut, MobCount, PlayerMetrics, PlaytimeOut, ProjectsOut, QuestsOut, ReferenceCount, RollbackDataOut,
-    RollbackPlayerDB, TerritoryOut,
+    ROLLBACK_VERSION, RollbackPlayerDB, TerritoryOut,
 )
 from src.services.rollback import RollbackService
 from src.utils.rollback import (
@@ -72,7 +72,7 @@ def test_staleness():
 
 def _row(status: str, **values) -> RollbackPlayerDB:
     values.setdefault("data_until", date(2026, 12, 26))
-    return RollbackPlayerDB(thorny_id=1, year=2026, guild_id=1, status=status, progress=0, version=1, **values)
+    return RollbackPlayerDB(thorny_id=1, year=2026, guild_id=1, status=status, progress=0, version=ROLLBACK_VERSION, **values)
 
 
 def test_needs_compute():
@@ -230,6 +230,18 @@ def test_nemesis_is_the_top_mob_cause():
 
 def test_nemesis_ties_go_to_the_first_cause():
     causes = [CauseCount(cause="zombie", count=3), CauseCount(cause="creeper", count=3)]
+    assert find_nemesis(causes).cause == "minecraft:zombie"
+
+
+def test_a_player_can_be_the_nemesis():
+    causes = [CauseCount(cause="fall", count=30), CauseCount(cause="Jackson LLL", count=10, xuid="2535400000000001"),
+              CauseCount(cause="zombie", count=8), CauseCount(cause="jackson lll", count=6, xuid="2535400000000001")]
+    nemesis = find_nemesis(causes)
+    assert (nemesis.cause, nemesis.count, nemesis.xuid) == ("Jackson LLL", 16, "2535400000000001")
+
+
+def test_a_player_named_like_a_cause_is_not_blamed():
+    causes = [CauseCount(cause="Fall", count=9, xuid="2535400000000002"), CauseCount(cause="zombie", count=2)]
     assert find_nemesis(causes).cause == "minecraft:zombie"
 
 
