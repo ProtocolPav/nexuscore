@@ -96,6 +96,24 @@ class PageRepository:
 
         return [PageDB.model_validate(dict(p)) for p in data]
 
+    async def fetch_slugs_like(self, guild_id: int, prefix: str) -> set[str]:
+        """Every slug in the guild that starts with the prefix, to pick a free one"""
+        data = await self.db.fetch("""
+            SELECT slug FROM wiki.page
+            WHERE guild_id = $1
+            AND starts_with(slug, $2)
+        """, guild_id, prefix)
+
+        return {row['slug'] for row in data}
+
+    async def set_published(self, page_id: int, published: bool) -> None:
+        await self.db.execute("""
+            UPDATE wiki.page
+            SET published = $2,
+                updated_at = NOW()
+            WHERE page_id = $1
+        """, page_id, published)
+
     @staticmethod
     async def create(guild_id: int, model: PageIn, conn: PoolConnectionProxy) -> PageDB:
         try:
@@ -104,7 +122,6 @@ class PageRepository:
                     INSERT INTO wiki.page(
                         author_id,
                         guild_id,
-                        project_id,
                         slug,
                         title,
                         summary,
@@ -114,12 +131,12 @@ class PageRepository:
                         published,
                         locked
                     )
-                    VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+                    VALUES($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 
                     RETURNING *
                 )
                 SELECT * from page_table
-            """, model.author_id, guild_id, model.project_id,
+            """, model.author_id, guild_id,
                model.slug, model.title, model.summary, model.category, model.tags,
                model.cover_image, model.published, model.locked)
 
@@ -136,17 +153,16 @@ class PageRepository:
         await conn.execute("""
             UPDATE wiki.page
             SET title = $2,
-                project_id = $3,
-                summary = $4,
-                category = $5,
-                tags = $6,
-                cover_image = $7,
-                published = $8,
-                locked = $9,
+                summary = $3,
+                category = $4,
+                tags = $5,
+                cover_image = $6,
+                published = $7,
+                locked = $8,
                 updated_at = NOW()
             
             WHERE page_id = $1
-        """, page_id, updated.title, updated.project_id,
+        """, page_id, updated.title,
                            updated.summary, updated.category, updated.tags, updated.cover_image,
                            updated.published, updated.locked)
 

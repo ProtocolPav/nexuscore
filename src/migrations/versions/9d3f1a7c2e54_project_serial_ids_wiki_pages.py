@@ -1,0 +1,237 @@
+"""project-serial-ids-wiki-pages
+
+Projects go back to serial integer IDs, and every project is linked to a wiki page
+through projects.project.page_id. The old string ID becomes the slug of the project's
+wiki page, so existing everthorn.net/wiki/<project_id> links keep working.
+
+A project that already had a wiki page pointing at it (wiki.page.project_id) is linked
+to that page. Every other project gets a new page in the "projects" category, with its
+description as the first paragraph. wiki.page.project_id is dropped: the link now lives
+on the project.
+
+Revision ID: 9d3f1a7c2e54
+Revises: b5e1c8f37a92
+Create Date: 2026-12-19 12:00:00.000000
+
+"""
+from typing import Sequence, Union
+
+from alembic import op
+
+
+# revision identifiers, used by Alembic.
+revision: str = '9d3f1a7c2e54'
+down_revision: Union[str, Sequence[str], None] = 'b5e1c8f37a92'
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+
+def upgrade() -> None:
+    # Foreign keys on the string ID come off first
+    op.execute("ALTER TABLE projects.status DROP CONSTRAINT status_project_fk")
+    op.execute("ALTER TABLE projects.members DROP CONSTRAINT members_project_fk")
+    op.execute("ALTER TABLE wiki.page DROP CONSTRAINT wiki_page_project_fk")
+    op.execute("DROP INDEX IF EXISTS wiki.idx_wiki_pages_project_id")
+
+    # Number the projects oldest first
+    op.execute("""
+        ALTER TABLE projects.project
+        ADD COLUMN new_id INTEGER,
+        ADD COLUMN page_id BIGINT
+    """)
+
+    op.execute("""
+        UPDATE projects.project p
+        SET new_id = n.rn
+        FROM (
+            SELECT project_id, row_number() OVER (ORDER BY started_on, project_id) AS rn
+            FROM projects.project
+        ) n
+        WHERE n.project_id = p.project_id
+    """)
+
+    # Link projects that a wiki page already points at (the oldest page, if several)
+    op.execute("""
+        UPDATE projects.project p
+        SET page_id = w.page_id
+        FROM (
+            SELECT DISTINCT ON (project_id) project_id, page_id
+            FROM wiki.page
+            WHERE project_id IS NOT NULL
+            ORDER BY project_id, created_at, page_id
+        ) w
+        WHERE w.project_id = p.project_id
+    """)
+
+    # Create a page for every other project. The slug is the old project ID,
+    # unless the guild already has a page with that slug.
+    op.execute("""
+        CREATE TEMPORARY TABLE project_page ON COMMIT DROP AS
+        SELECT p.project_id,
+               p.guild_id,
+               CASE
+                   WHEN EXISTS (
+                       SELECT 1 FROM wiki.page w
+                       WHERE w.guild_id = p.guild_id AND w.slug = p.project_id
+                   ) THEN p.project_id || '_project_' || p.new_id
+                   ELSE p.project_id
+               END AS slug
+        FROM projects.project p
+        WHERE p.page_id IS NULL
+    """)
+
+    op.execute("""
+        INSERT INTO wiki.page(author_id, guild_id, slug, title, summary, category, published, created_at, updated_at)
+        SELECT p.owner_id,
+               p.guild_id,
+               pp.slug,
+               p.name,
+               p.description,
+               'projects',
+               COALESCE((
+                   SELECT s.status <> 'pending' FROM projects.status s
+                   WHERE s.project_id = p.project_id
+                   ORDER BY s.since DESC LIMIT 1
+               ), FALSE),
+               p.started_on,
+               p.started_on
+        FROM projects.project p
+        JOIN project_page pp ON pp.project_id = p.project_id
+    """)
+
+    op.execute("""
+        UPDATE projects.project p
+        SET page_id = w.page_id
+        FROM project_page pp
+        JOIN wiki.page w ON w.guild_id = pp.guild_id AND w.slug = pp.slug
+        WHERE pp.project_id = p.project_id
+    """)
+
+    # The first version of each new page is the project's description
+    op.execute("""
+        INSERT INTO wiki.content(page_id, version, edited_by, editor_type, change_note, content, created_at)
+        SELECT p.page_id,
+               1,
+               p.owner_id,
+               'blocknote',
+               'Created from project',
+               jsonb_build_array(jsonb_build_object(
+                   'type', 'paragraph',
+                   'content', jsonb_build_array(jsonb_build_object(
+                       'type', 'text', 'text', p.description, 'styles', '{}'::jsonb
+                   ))
+               )),
+               p.started_on
+        FROM projects.project p
+        JOIN project_page pp ON pp.project_id = p.project_id
+    """)
+
+    # Move status and members over to the new ID
+    for table in ("status", "members"):
+        op.execute(f"ALTER TABLE projects.{table} ADD COLUMN new_id INTEGER")
+        op.execute(f"""
+            UPDATE projects.{table} t
+            SET new_id = p.new_id
+            FROM projects.project p
+            WHERE p.project_id = t.project_id
+        """)
+        op.execute(f"ALTER TABLE projects.{table} DROP COLUMN project_id")
+        op.execute(f"ALTER TABLE projects.{table} RENAME COLUMN new_id TO project_id")
+
+    # Swap the primary key over
+    op.execute("ALTER TABLE projects.project DROP CONSTRAINT project_pk")
+    op.execute("ALTER TABLE projects.project DROP COLUMN project_id")
+    op.execute("ALTER TABLE projects.project RENAME COLUMN new_id TO project_id")
+    op.execute("CREATE SEQUENCE projects.project_project_id_seq OWNED BY projects.project.project_id")
+    op.execute("""
+        SELECT setval('projects.project_project_id_seq', COALESCE(MAX(project_id), 0) + 1, FALSE)
+        FROM projects.project
+    """)
+    op.execute("""
+        ALTER TABLE projects.project
+        ALTER COLUMN project_id SET DEFAULT nextval('projects.project_project_id_seq'),
+        ALTER COLUMN project_id SET NOT NULL,
+        ALTER COLUMN page_id SET NOT NULL,
+        ADD CONSTRAINT project_pk PRIMARY KEY (project_id),
+        ADD CONSTRAINT project_page_uq UNIQUE (page_id),
+        ADD CONSTRAINT project_page_fk FOREIGN KEY (page_id) REFERENCES wiki.page(page_id)
+    """)
+
+    op.execute("""
+        ALTER TABLE projects.status
+        ADD CONSTRAINT status_project_fk FOREIGN KEY (project_id) REFERENCES projects.project(project_id)
+    """)
+    op.execute("""
+        ALTER TABLE projects.members
+        ADD CONSTRAINT members_project_fk FOREIGN KEY (project_id) REFERENCES projects.project(project_id)
+    """)
+    op.execute("CREATE INDEX idx_project_status_project_id ON projects.status (project_id)")
+    op.execute("CREATE INDEX idx_project_members_project_id ON projects.members (project_id)")
+
+    # The link lives on the project now
+    op.execute("ALTER TABLE wiki.page DROP COLUMN project_id")
+
+
+def downgrade() -> None:
+    # String IDs come back from the slug of each project's wiki page. Pages created by
+    # the upgrade are kept, and wiki.page.project_id points back at their project.
+    op.execute("ALTER TABLE projects.status DROP CONSTRAINT status_project_fk")
+    op.execute("ALTER TABLE projects.members DROP CONSTRAINT members_project_fk")
+    op.execute("DROP INDEX IF EXISTS projects.idx_project_status_project_id")
+    op.execute("DROP INDEX IF EXISTS projects.idx_project_members_project_id")
+
+    op.execute("ALTER TABLE projects.project ADD COLUMN old_id VARCHAR")
+    op.execute("""
+        UPDATE projects.project p
+        SET old_id = w.slug
+        FROM wiki.page w
+        WHERE w.page_id = p.page_id
+    """)
+
+    for table in ("status", "members"):
+        op.execute(f"ALTER TABLE projects.{table} ADD COLUMN old_id VARCHAR")
+        op.execute(f"""
+            UPDATE projects.{table} t
+            SET old_id = p.old_id
+            FROM projects.project p
+            WHERE p.project_id = t.project_id
+        """)
+        op.execute(f"ALTER TABLE projects.{table} DROP COLUMN project_id")
+        op.execute(f"ALTER TABLE projects.{table} RENAME COLUMN old_id TO project_id")
+
+    op.execute("ALTER TABLE wiki.page ADD COLUMN project_id VARCHAR")
+    op.execute("""
+        UPDATE wiki.page w
+        SET project_id = p.old_id
+        FROM projects.project p
+        WHERE p.page_id = w.page_id
+    """)
+
+    op.execute("""
+        ALTER TABLE projects.project
+        DROP CONSTRAINT project_page_fk,
+        DROP CONSTRAINT project_page_uq,
+        DROP CONSTRAINT project_pk
+    """)
+    op.execute("ALTER TABLE projects.project DROP COLUMN project_id")
+    op.execute("ALTER TABLE projects.project DROP COLUMN page_id")
+    op.execute("ALTER TABLE projects.project RENAME COLUMN old_id TO project_id")
+    op.execute("""
+        ALTER TABLE projects.project
+        ALTER COLUMN project_id SET NOT NULL,
+        ADD CONSTRAINT project_pk PRIMARY KEY (project_id)
+    """)
+
+    op.execute("""
+        ALTER TABLE projects.status
+        ADD CONSTRAINT status_project_fk FOREIGN KEY (project_id) REFERENCES projects.project(project_id)
+    """)
+    op.execute("""
+        ALTER TABLE projects.members
+        ADD CONSTRAINT members_project_fk FOREIGN KEY (project_id) REFERENCES projects.project(project_id)
+    """)
+    op.execute("""
+        ALTER TABLE wiki.page
+        ADD CONSTRAINT wiki_page_project_fk FOREIGN KEY (project_id) REFERENCES projects.project(project_id)
+    """)
+    op.execute("CREATE INDEX idx_wiki_pages_project_id ON wiki.page (project_id)")
