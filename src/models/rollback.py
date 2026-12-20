@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 from typing_extensions import Annotated
 
 # Bump when the shape or meaning of computed data changes, so stored Rollbacks are recomputed
-ROLLBACK_VERSION = 1
+ROLLBACK_VERSION = 2
 
 RollbackStatus = Literal["queued", "computing", "ready", "failed"]
 ViewEvent = Literal["opened", "completed", "shared"]
@@ -167,6 +167,7 @@ class BestiaryOut(BaseModel):
 class CauseCount(BaseModel):
     cause: str
     count: int
+    xuid: Optional[str] = Field(description="Set when the cause is another player, for their head", default=None)
 
 
 class DayCount(BaseModel):
@@ -230,6 +231,7 @@ class QuestsOut(BaseModel):
 class CrewMateOut(BaseModel):
     thorny_id: int
     gamertag: Optional[str] = None
+    xuid: Optional[str] = Field(description="For the player's head", default=None)
     overlap_seconds: int
 
 
