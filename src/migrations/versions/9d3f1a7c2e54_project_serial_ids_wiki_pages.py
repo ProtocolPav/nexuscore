@@ -11,7 +11,8 @@ on the project.
 
 Views that read one of the project_id columns would stop the columns from being dropped,
 so they are dealt with first. A materialized view, such as a yearly snapshot, becomes a
-plain table holding the rows it has now, so its data stays as it was. A plain view is
+plain table holding the rows it has now, so its data stays as it was (an empty table
+with its columns, if it was never populated). A plain view is
 dropped and created again from its definition once the columns have changed.
 
 Revision ID: 9d3f1a7c2e54
@@ -60,6 +61,7 @@ def _detach_dependent_views() -> list[tuple[str, str]]:
 
     dependents = bind.execute(text(f"""
         SELECT DISTINCT v.oid, n.nspname AS schema, v.relname AS name, v.relkind::text AS kind,
+               v.relispopulated AS populated,
                CASE WHEN v.relkind = 'v' THEN pg_get_viewdef(v.oid) END AS definition
         FROM pg_depend d
         JOIN pg_rewrite r ON r.oid = d.objid
@@ -85,7 +87,11 @@ def _detach_dependent_views() -> list[tuple[str, str]]:
             """), {"schema": dependent.schema, "name": dependent.name}).scalars().all()
 
             snapshot = _quote(dependent.schema, f"{dependent.name}__snapshot")
-            op.execute(f"CREATE TABLE {snapshot} AS SELECT * FROM {name}")
+            if dependent.populated:
+                op.execute(f"CREATE TABLE {snapshot} AS SELECT * FROM {name}")
+            else:
+                # Never refreshed, so it has no rows to keep and cannot be read: keep its columns
+                op.execute(f"CREATE TABLE {snapshot} (LIKE {name})")
             op.execute(f"DROP MATERIALIZED VIEW {name}")
             op.execute(f"ALTER TABLE {snapshot} RENAME TO {_ident(dependent.name)}")
             for index in indexes:
