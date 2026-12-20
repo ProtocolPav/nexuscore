@@ -3,6 +3,7 @@ The pure parts of the Rollback (year in review): the year window, staleness, per
 titles, banners and hidden slides. Nothing here touches the database.
 """
 import math
+import zlib
 import re
 from bisect import bisect_left
 from collections.abc import Callable
@@ -13,8 +14,8 @@ from typing import Optional
 from src.models.rollback import (
     BannerLayerOut,
     BannerOut,
+    BannerSlot,
     CauseCount,
-    DimensionsOut,
     MobCount,
     DyeColor,
     PlayerMetrics,
@@ -31,7 +32,6 @@ FIRST_YEAR = 2026
 NIGHT_TITLE_MIN_SECONDS = 10 * 60 * 60
 DIMENSION_TITLE_MIN_ACTIONS = 500
 
-STREAK_BORDER_DAYS = 7
 CREW_MIN_MATES = 2
 
 
@@ -137,16 +137,16 @@ def _share(value: float) -> int:
 
 # Ties go to the earlier title
 TITLES: list[TitleDefinition] = [
-    TitleDefinition("deepslate_warden", "Deepslate Warden", "blocks_mined",
+    TitleDefinition("deepslate_warden", "The Deepdelver", "blocks_mined",
                     lambda m: m.blocks_mined, _always, lambda v: f"Mined {int(v):,} blocks"),
     TitleDefinition("thornwright", "Thornwright", "blocks_placed",
                     lambda m: m.blocks_placed, _always, lambda v: f"Placed {int(v):,} blocks"),
-    TitleDefinition("lantern_bearer", "Lantern-Bearer", "night_share",
+    TitleDefinition("lantern_bearer", "Moonwatcher", "night_share",
                     lambda m: m.night_share, lambda m: m.playtime >= NIGHT_TITLE_MIN_SECONDS,
                     lambda v: f"Spent {_share(v)}% of your playtime under the moon"),
-    TitleDefinition("cartographer", "Cartographer", "chunks",
+    TitleDefinition("cartographer", "Wayfinder", "chunks",
                     lambda m: m.chunks, _always, lambda v: f"Explored {int(v):,} chunks"),
-    TitleDefinition("ember_walker", "Ember-Walker", "nether_share",
+    TitleDefinition("ember_walker", "Netherborn", "nether_share",
                     lambda m: m.nether_share, lambda m: m.total_actions >= DIMENSION_TITLE_MIN_ACTIONS,
                     lambda v: f"Did {_share(v)}% of everything in the Nether"),
     TitleDefinition("voidtouched", "Voidtouched", "end_share",
@@ -154,16 +154,19 @@ TITLES: list[TitleDefinition] = [
                     lambda v: f"Did {_share(v)}% of everything in the End"),
     TitleDefinition("questsworn", "Questsworn", "quests_completed",
                     lambda m: m.quests_completed, _always, lambda v: f"Completed {int(v):,} quests"),
-    TitleDefinition("hearthkeeper", "Hearthkeeper", "playtime",
+    TitleDefinition("hearthkeeper", "Timekeeper", "playtime",
                     lambda m: m.playtime, _always, lambda v: f"Played for {int(v) // 3600:,} hours"),
-    TitleDefinition("bladesong", "Bladesong", "kills",
+    TitleDefinition("bladesong", "Mobslayer", "kills",
                     lambda m: m.kills, _always, lambda v: f"Slew {int(v):,} mobs"),
-    TitleDefinition("respawner", "Respawner", "deaths",
+    TitleDefinition("respawner", "The Undying", "deaths",
                     lambda m: m.deaths, _always, lambda v: f"Died {int(v):,} times"),
 ]
 
-TITLES_BY_KEY: dict[str, TitleDefinition] = {t.key: t for t in TITLES}
-FALLBACK_TITLE: TitleKey = "hearthkeeper"
+# For players with nothing on record this year. Never won by ranking, so it has no percentile
+FRESH_SPAWN = TitleDefinition("fresh_spawn", "Fresh Spawn", "none", lambda m: 0, _always,
+                              lambda v: "Your Everthorn story is only just beginning")
+
+TITLES_BY_KEY: dict[str, TitleDefinition] = {t.key: t for t in [*TITLES, FRESH_SPAWN]}
 
 
 class Baseline:
@@ -192,7 +195,7 @@ class TitleChoice:
 def choose_title(metrics: PlayerMetrics, baseline: Baseline) -> TitleChoice:
     """
     The title whose metric the player ranks highest on. A player must have some of the
-    metric and meet the title's minimums; with nothing at all, they get Hearthkeeper.
+    metric and meet the title's minimums; with nothing at all, they are a Fresh Spawn.
     """
     best: Optional[TitleChoice] = None
 
@@ -206,8 +209,7 @@ def choose_title(metrics: PlayerMetrics, baseline: Baseline) -> TitleChoice:
             best = choice
 
     if best is None:
-        value = metrics.playtime
-        return TitleChoice(FALLBACK_TITLE, value, baseline.percentile(FALLBACK_TITLE, value))
+        return TitleChoice(FRESH_SPAWN.key, 0, 0.0)
 
     return best
 
@@ -322,144 +324,127 @@ def find_nemesis(causes: list[CauseCount]) -> Optional[CauseCount]:
 
 # ---------- Banner ----------
 
-DYE_COLORS: list[DyeColor] = [
-    # Two-word dyes first, so `light_blue` is not read as `blue`
-    "light_blue", "light_gray",
-    "white", "orange", "magenta", "yellow", "lime", "pink", "gray",
-    "cyan", "purple", "blue", "brown", "green", "red", "black",
-]
+@dataclass(frozen=True)
+class BannerDesign:
+    name: str
+    base: DyeColor
+    # Bottom to top, as (pattern, colour). At most 6, the most a loom allows
+    layers: tuple[tuple[str, DyeColor], ...]
 
-# Matched against whole `_`-separated words of a block ID, first match wins
-BLOCK_FAMILIES: list[tuple[str, DyeColor]] = [
-    # Ores and their blocks
-    ("ancient_debris", "brown"), ("netherite", "brown"),
-    ("diamond", "light_blue"), ("emerald", "lime"), ("gold", "yellow"), ("iron", "light_gray"),
-    ("copper", "orange"), ("coal", "black"), ("redstone", "red"), ("lapis", "blue"),
-    ("quartz", "white"), ("amethyst", "purple"),
-    # Wood
-    ("cherry", "pink"), ("crimson", "red"), ("warped", "cyan"), ("birch", "white"),
-    ("dark_oak", "brown"), ("pale_oak", "white"), ("oak", "brown"), ("spruce", "brown"),
-    ("jungle", "brown"), ("acacia", "orange"), ("mangrove", "red"), ("bamboo", "yellow"),
-    # Stone and earth
-    ("prismarine", "cyan"), ("purpur", "magenta"), ("end_stone", "yellow"), ("sandstone", "yellow"),
-    ("sand", "yellow"), ("terracotta", "orange"), ("nether", "red"), ("netherrack", "red"),
-    ("blackstone", "black"), ("basalt", "black"), ("obsidian", "black"), ("deepslate", "gray"),
-    ("cobblestone", "gray"), ("stone", "gray"), ("andesite", "gray"), ("tuff", "gray"),
-    ("gravel", "gray"), ("diorite", "white"), ("calcite", "white"), ("snow", "white"),
-    ("granite", "brown"), ("dirt", "brown"), ("mud", "brown"), ("podzol", "brown"),
-    ("clay", "light_gray"), ("bricks", "red"), ("brick", "red"),
-    # Plants, glass and ice
-    ("leaves", "green"), ("grass", "green"), ("moss", "green"), ("vine", "green"), ("cactus", "green"),
-    ("glass", "light_blue"), ("ice", "light_blue"),
-]
 
-FALLBACK_COLOR: DyeColor = "light_gray"
-
-TITLE_BASE_COLORS: dict[str, DyeColor] = {
-    "deepslate_warden": "gray",
-    "thornwright": "green",
-    "lantern_bearer": "yellow",
-    "cartographer": "light_blue",
-    "ember_walker": "red",
-    "voidtouched": "purple",
-    "questsworn": "orange",
-    "hearthkeeper": "brown",
-    "bladesong": "light_gray",
-    "respawner": "black",
+# Hand-made designs per title. A player gets one of their title's variants, chosen by
+# `design_for` so it stays the same every time their Rollback is recomputed
+TITLE_DESIGNS: dict[str, list[BannerDesign]] = {
+    "deepslate_warden": [
+        BannerDesign("Diamond Vein", "gray", (("bricks", "black"), ("gradient", "black"), ("rhombus", "light_blue"),
+                                              ("circle", "white"), ("border", "black"))),
+        BannerDesign("Deep Dark", "black", (("gradient_up", "cyan"), ("small_stripes", "black"), ("circle", "cyan"),
+                                            ("stripe_top", "black"), ("triangles_bottom", "gray"), ("border", "black"))),
+    ],
+    "thornwright": [
+        BannerDesign("Brick Wall", "red", (("bricks", "light_gray"), ("gradient", "black"), ("border", "gray"))),
+    ],
+    "lantern_bearer": [
+        BannerDesign("Moonrise", "blue", (("gradient", "black"), ("circle", "white"), ("stripe_bottom", "black"),
+                                          ("triangles_bottom", "black"), ("border", "black"))),
+        BannerDesign("Lantern", "black", (("gradient_up", "orange"), ("rhombus", "yellow"), ("circle", "white"),
+                                          ("stripe_top", "gray"), ("border", "black"))),
+        BannerDesign("Last Light", "purple", (("gradient_up", "orange"), ("gradient", "blue"), ("circle", "yellow"),
+                                              ("half_horizontal_bottom", "black"), ("triangles_bottom", "black"))),
+    ],
+    "cartographer": [
+        BannerDesign("Compass Rose", "white", (("cross", "light_gray"), ("straight_cross", "black"), ("rhombus", "red"),
+                                               ("circle", "white"), ("border", "brown"))),
+        BannerDesign("Far Peaks", "light_blue", (("gradient_up", "white"), ("triangles_bottom", "gray"),
+                                                 ("triangle_bottom", "light_gray"), ("stripe_bottom", "green"),
+                                                 ("gradient", "blue"))),
+    ],
+    "ember_walker": [
+        BannerDesign("Soul Fire", "black", (("gradient_up", "blue"), ("triangle_bottom", "light_blue"),
+                                            ("triangles_bottom", "cyan"), ("gradient", "black"), ("border", "black"))),
+        BannerDesign("Wildfire", "black", (("gradient_up", "red"), ("triangles_bottom", "orange"),
+                                           ("triangle_bottom", "yellow"), ("gradient", "black"), ("border", "black"))),
+        BannerDesign("Crimson Forest", "red", (("gradient", "black"), ("triangles_bottom", "black"), ("flower", "magenta"),
+                                               ("border", "black"))),
+    ],
+    "voidtouched": [
+        BannerDesign("End Gateway", "black", (("gradient_up", "purple"), ("rhombus", "magenta"), ("circle", "black"),
+                                              ("border", "black"))),
+        BannerDesign("Outer Islands", "black", (("gradient", "purple"), ("triangles_bottom", "yellow"),
+                                                ("stripe_bottom", "black"), ("circle", "white"), ("border", "black"))),
+    ],
+    "questsworn": [
+        BannerDesign("North Star", "blue", (("gradient", "black"), ("cross", "white"), ("straight_cross", "yellow"),
+                                            ("circle", "yellow"), ("border", "black"))),
+        BannerDesign("Questmark", "white", (("stripe_top", "red"), ("stripe_bottom", "red"), ("rhombus", "yellow"),
+                                            ("circle", "orange"), ("border", "red"))),
+    ],
+    "hearthkeeper": [
+        BannerDesign("Hourglass", "black", (("triangle_top", "yellow"), ("triangle_bottom", "yellow"),
+                                            ("stripe_top", "brown"), ("stripe_bottom", "brown"), ("border", "brown"))),
+    ],
+    "bladesong": [
+        BannerDesign("Mob Bane", "black", (("gradient_up", "red"), ("skull", "white"), ("triangles_top", "black"),
+                                           ("border", "black"))),
+        BannerDesign("Blood Moon", "black", (("gradient_up", "red"), ("circle", "red"), ("triangles_bottom", "black"),
+                                             ("stripe_bottom", "black"), ("border", "black"))),
+    ],
+    "respawner": [
+        BannerDesign("Phoenix", "red", (("gradient_up", "yellow"), ("triangle_bottom", "orange"), ("flower", "yellow"),
+                                        ("gradient", "black"), ("border", "black"))),
+        BannerDesign("Gravestone", "black", (("stripe_center", "light_gray"), ("stripe_top", "light_gray"),
+                                             ("gradient_up", "gray"), ("stripe_bottom", "green"), ("border", "black"))),
+        BannerDesign("Creeper", "lime", (("gradient", "green"), ("creeper", "black"), ("border", "green"))),
+    ],
+    "fresh_spawn": [
+        BannerDesign("Blank Canvas", "white", (("gradient_up", "light_gray"), ("border", "light_gray"))),
+    ],
 }
 
-TITLE_CHARGES: dict[str, str] = {
-    "deepslate_warden": "rhombus",
-    "thornwright": "flower",
-    "lantern_bearer": "circle",
-    "cartographer": "globe",
-    "ember_walker": "piglin",
-    "voidtouched": "flow",
-    "questsworn": "mojang",
-    "hearthkeeper": "bricks",
-    "bladesong": "skull",
-    "respawner": "creeper",
-}
+
+def design_for(title_key: str, thorny_id: int, year: int) -> BannerDesign:
+    """
+    The player's variant of their title's banner. A hash of the player and year, so it
+    is spread evenly, never changes on a recompute, and can differ from year to year
+    """
+    designs = TITLE_DESIGNS[title_key]
+    return designs[zlib.crc32(f"{year}:{thorny_id}".encode()) % len(designs)]
 
 
-def block_color(reference: Optional[str]) -> DyeColor:
-    """The dye colour closest to a block or item, from its ID"""
-    if not reference:
-        return FALLBACK_COLOR
+def _layer_reasons(title: TitleOut, data: RollbackDataOut) -> dict[str, str]:
+    """
+    What each layer stands for, shown as the player weaves it. The chief and bordure turn up
+    on the quests and crew slides, so they are about quests and the crew
+    """
+    hours = data.playtime.total_seconds // 3600
+    mined, placed = data.mining.blocks_mined, data.building.blocks_placed
+    quests = data.quests.completed
+    crew = len(data.crew.crew)
 
-    name = f"_{reference.split(':')[-1].lower()}_"
-
-    for color in DYE_COLORS:
-        if f"_{color}_" in name:
-            return color
-
-    for family, color in BLOCK_FAMILIES:
-        if f"_{family}_" in name:
-            return color
-
-    return FALLBACK_COLOR
-
-
-def top_dimension(dimensions: DimensionsOut) -> str:
-    """`overworld`, `nether` or `end`. Ties go to the overworld, then the nether"""
-    shares = [("overworld", dimensions.overworld), ("nether", dimensions.nether), ("end", dimensions.the_end)]
-    return max(shares, key=lambda s: s[1])[0]
+    return {
+        "field": f"{hours:,} hours in Everthorn" if hours else "Your first steps in Everthorn",
+        "bend": f"You mined {mined:,} blocks" if mined >= placed else f"You placed {placed:,} blocks",
+        "chief": f"{quests:,} quests completed" if quests else "Quests still waiting for you",
+        "bordure": f"Your crew of {crew}" if crew else "A lone wanderer",
+        "accent": f"{data.bestiary.kills:,} mobs slain",
+        "charge": title.reason,
+    }
 
 
-def peak_hour(hourly_seconds: list[int]) -> Optional[int]:
-    if not any(hourly_seconds):
-        return None
-
-    return max(range(len(hourly_seconds)), key=lambda h: hourly_seconds[h])
+# Layer slots in weaving order. The last layer is always the charge: the title's own
+LAYER_SLOTS: list[BannerSlot] = ["field", "bend", "chief", "bordure", "accent"]
 
 
-def build_banner(title_key: TitleKey, data: RollbackDataOut) -> BannerOut:
-    layers: list[BannerLayerOut] = []
+def build_banner(title: TitleOut, data: RollbackDataOut, thorny_id: int, year: int) -> BannerOut:
+    design = design_for(title.key, thorny_id, year)
+    reasons = _layer_reasons(title, data)
+    slots: list[BannerSlot] = [*LAYER_SLOTS[:len(design.layers) - 1], "charge"]
 
-    # Field: where the player spent their time
-    dimension = top_dimension(data.dimensions)
-    field_color: DyeColor = {"overworld": "green", "nether": "red", "end": "purple"}[dimension]
-    dimension_name = {"overworld": "the Overworld", "nether": "the Nether", "end": "the End"}[dimension]
-    layers.append(BannerLayerOut(slot="field", pattern="gradient_up", color=field_color,
-                                 reason=f"You spent most of your time in {dimension_name}"))
-
-    # Bend: miner or builder, coloured by what they mined or placed the most
-    if data.mining.blocks_mined > data.building.blocks_placed:
-        top = data.mining.ores[0] if data.mining.ores else (data.mining.top_blocks[0] if data.mining.top_blocks else None)
-        layers.append(BannerLayerOut(slot="bend", pattern="diagonal_left",
-                                     color=block_color(top.reference if top else None),
-                                     reason="You mined more than you built"))
-    else:
-        top = data.building.palette[0] if data.building.palette else None
-        layers.append(BannerLayerOut(slot="bend", pattern="diagonal_right",
-                                     color=block_color(top.reference if top else None),
-                                     reason="You built more than you mined"))
-
-    # Chief: when in the day they usually played
-    hour = peak_hour(data.playtime.hourly_seconds_utc)
-    if hour is not None and (hour >= 20 or hour < 4):
-        chief_color, when = "black", "at night"
-    elif hour is not None and 4 <= hour < 12:
-        chief_color, when = "yellow", "in the morning"
-    else:
-        chief_color, when = "orange", "in the afternoon and evening"
-    layers.append(BannerLayerOut(slot="chief", pattern="stripe_top", color=chief_color,
-                                 reason=f"You played most {when}"))
-
-    # Bordure: daily quest dedication
-    streak = data.quests.longest_daily_streak
-    if streak >= STREAK_BORDER_DAYS:
-        layers.append(BannerLayerOut(slot="bordure", pattern="curly_border", color="white",
-                                     reason=f"You kept a {streak}-day daily quest streak"))
-    else:
-        layers.append(BannerLayerOut(slot="bordure", pattern="border", color="white",
-                                     reason="Every banner needs a border"))
-
-    # Charge: the title's emblem
-    layers.append(BannerLayerOut(slot="charge", pattern=TITLE_CHARGES[title_key], color="white",
-                                 reason=f"The emblem of the {TITLES_BY_KEY[title_key].name}"))
-
-    return BannerOut(base=TITLE_BASE_COLORS[title_key], layers=layers)
+    layers = [
+        BannerLayerOut(slot=slot, pattern=pattern, color=color, reason=reasons[slot])
+        for slot, (pattern, color) in zip(slots, design.layers)
+    ]
+    return BannerOut(base=design.base, name=design.name, layers=layers)
 
 
 # ---------- Hidden slides ----------

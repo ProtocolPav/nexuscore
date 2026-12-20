@@ -4,11 +4,11 @@ from datetime import date, datetime, timedelta, timezone
 from src.models.rollback import (
     BestiaryOut, BuildingOut, CauseCount, CrewMateOut, CrewOut, DeathsOut, DepthBandOut, DimensionsOut, FirstLoginOut,
     MainHandOut, MiningOut, MobCount, PlayerMetrics, PlaytimeOut, ProjectsOut, QuestsOut, ReferenceCount, RollbackDataOut,
-    ROLLBACK_VERSION, RollbackPlayerDB, TerritoryOut,
+    ROLLBACK_VERSION, RollbackPlayerDB, TerritoryOut, TitleOut,
 )
 from src.services.rollback import RollbackService
 from src.utils.rollback import (
-    Baseline, block_color, find_nemesis, normalize_cause, build_banner, build_title, choose_title, cutoff_for, hidden_slides, is_stale,
+    Baseline, TITLE_DESIGNS, TITLES, design_for, find_nemesis, normalize_cause, build_banner, build_title, choose_title, cutoff_for, hidden_slides, is_stale,
     longest_streak, percentile, rarest_kill, title_counts, year_window,
 )
 from src.utils.rollback_queue import RollbackQueue
@@ -159,8 +159,13 @@ def test_dimension_titles_need_500_actions():
     assert choose_title(player, baseline).key == "voidtouched"
 
 
-def test_choose_title_without_data_is_hearthkeeper():
-    assert choose_title(metrics(1), Baseline([metrics(2, playtime=10)])).key == "hearthkeeper"
+def test_a_player_with_nothing_is_a_fresh_spawn():
+    choice = choose_title(metrics(1), Baseline([metrics(2, playtime=10)]))
+    assert (choice.key, choice.value) == ("fresh_spawn", 0)
+
+    title = build_title(choice, {"hearthkeeper": 1}, 1, "Everthorn")
+    assert title.name == "Fresh Spawn"
+    assert "hour" not in title.reason
 
 
 def test_title_counts_and_build_title():
@@ -176,14 +181,14 @@ def test_title_counts_and_build_title():
     choice = choose_title(players[0], baseline)
     title = build_title(choice, counts, len(baseline), "Everthorn")
     assert title.key == "deepslate_warden"
-    assert title.name == "Deepslate Warden"
+    assert title.name == "The Deepdelver"
     assert title.metric == "blocks_mined"
     assert title.reason == "Mined 1,000 blocks, more than 66% of Everthorn"
     assert title.players == 3
     assert title.rarity == counts["deepslate_warden"]
 
     lowest = build_title(choose_title(metrics(9), baseline), counts, len(baseline), "Everthorn")
-    assert lowest.reason == "Played for 0 hours"
+    assert (lowest.key, lowest.reason) == ("fresh_spawn", "Your Everthorn story is only just beginning")
 
 
 # ---------- Streaks ----------
@@ -252,69 +257,64 @@ def test_no_nemesis_without_mob_deaths():
 
 # ---------- Banner ----------
 
-def test_block_color():
-    assert block_color("minecraft:light_blue_wool") == "light_blue"
-    assert block_color("minecraft:blue_wool") == "blue"
-    assert block_color("minecraft:deepslate_diamond_ore") == "light_blue"
-    assert block_color("minecraft:redstone_ore") == "red"
-    assert block_color("minecraft:weathered_copper") == "orange"
-    assert block_color("minecraft:stone_bricks") == "gray"
-    assert block_color("minecraft:oak_planks") == "brown"
-    assert block_color("minecraft:dark_oak_log") == "brown"
-    assert block_color("minecraft:something_new") == "light_gray"
-    assert block_color(None) == "light_gray"
+# Bedrock pattern textures the site ships (everthorn-site public/mc/banner)
+BANNER_PATTERNS = {
+    "border", "bricks", "circle", "creeper", "cross", "curly_border", "diagonal_left", "diagonal_right",
+    "diagonal_up_left", "diagonal_up_right", "flow", "flower", "globe", "gradient", "gradient_up", "guster",
+    "half_horizontal", "half_horizontal_bottom", "half_vertical", "half_vertical_right", "mojang", "piglin",
+    "rhombus", "skull", "small_stripes", "square_bottom_left", "square_bottom_right", "square_top_left",
+    "square_top_right", "straight_cross", "stripe_bottom", "stripe_center", "stripe_downleft", "stripe_downright",
+    "stripe_left", "stripe_middle", "stripe_right", "stripe_top", "triangle_bottom", "triangle_top",
+    "triangles_bottom", "triangles_top",
+}
 
 
-def test_banner_layers_in_order():
-    hourly = [0] * 24
-    hourly[22] = 3600
-    banner = build_banner("deepslate_warden", data(
-        mining=MiningOut(blocks_mined=100, percentile=0, top_blocks=[ReferenceCount(reference="minecraft:stone", count=90)],
-                         ores=[ReferenceCount(reference="minecraft:diamond_ore", count=10)], depth_bands=[]),
-        building=BuildingOut(blocks_placed=5, percentile=0, palette=[]),
-        playtime=PlaytimeOut(total_seconds=3600, days_played=1, days_missed=0, sessions=1, daily_seconds={},
-                             hourly_seconds_utc=hourly, night_share=1, average_session_seconds=3600, percentile=0),
-        dimensions=DimensionsOut(overworld=0.2, nether=0.8, the_end=0),
-        quests=QuestsOut(completed=0, dailies=7, longest_daily_streak=7, percentile=0),
-    ))
-
-    assert banner.base == "gray"
-    assert [layer.slot for layer in banner.layers] == ["field", "bend", "chief", "bordure", "charge"]
-    field, bend, chief, bordure, charge = banner.layers
-    assert (field.pattern, field.color) == ("gradient_up", "red")
-    assert (bend.pattern, bend.color) == ("diagonal_left", "light_blue")
-    assert (chief.pattern, chief.color) == ("stripe_top", "black")
-    assert (bordure.pattern, bordure.color) == ("curly_border", "white")
-    assert (charge.pattern, charge.color) == ("rhombus", "white")
+def _title(key: str, reason: str = "Did a thing") -> TitleOut:
+    return TitleOut(key=key, name=key, reason=reason, metric="x", value=1, percentile=0.5, rarity=1, players=2)
 
 
-def test_banner_for_a_builder_in_the_morning():
-    hourly = [0] * 24
-    hourly[9] = 3600
-    banner = build_banner("thornwright", data(
-        building=BuildingOut(blocks_placed=50, percentile=0,
-                             palette=[ReferenceCount(reference="minecraft:cherry_planks", count=50)]),
-        playtime=PlaytimeOut(total_seconds=3600, days_played=1, days_missed=0, sessions=1, daily_seconds={},
-                             hourly_seconds_utc=hourly, night_share=0, average_session_seconds=3600, percentile=0),
-        dimensions=DimensionsOut(overworld=1, nether=0, the_end=0),
-    ))
+def test_every_title_has_craftable_designs():
+    assert {t.key for t in TITLES} | {"fresh_spawn"} == set(TITLE_DESIGNS)
+    for designs in TITLE_DESIGNS.values():
+        assert designs
+        for design in designs:
+            # A loom takes at most 6 patterns
+            assert 1 <= len(design.layers) <= 6, design.name
+            assert {pattern for pattern, _ in design.layers} <= BANNER_PATTERNS, design.name
 
-    field, bend, chief, bordure, charge = banner.layers
-    assert banner.base == "green"
-    assert (field.pattern, field.color) == ("gradient_up", "green")
-    assert (bend.pattern, bend.color) == ("diagonal_right", "pink")
-    assert chief.color == "yellow"
-    assert bordure.pattern == "border"
-    assert charge.pattern == "flower"
+
+def test_the_variant_is_stable_and_spread_out():
+    assert design_for("respawner", 7, 2026) == design_for("respawner", 7, 2026)
+    seen = {design_for("respawner", thorny_id, 2026).name for thorny_id in range(60)}
+    assert seen == {design.name for design in TITLE_DESIGNS["respawner"]}
+
+
+def test_banner_layers_follow_the_design():
+    banner = build_banner(_title("deepslate_warden", "Mined 100 blocks"), data(
+        mining=MiningOut(blocks_mined=100, percentile=0, top_blocks=[], ores=[], depth_bands=[]),
+        quests=QuestsOut(completed=3, dailies=7, longest_daily_streak=7, percentile=0),
+    ), thorny_id=1, year=2026)
+
+    design = design_for("deepslate_warden", 1, 2026)
+    assert (banner.base, banner.name) == (design.base, design.name)
+    assert [(layer.pattern, layer.color) for layer in banner.layers] == list(design.layers)
+    # The title's own layer goes on last; the rest fill in by stat
+    assert banner.layers[-1].slot == "charge"
+    assert banner.layers[-1].reason == "Mined 100 blocks"
+    reasons = {layer.slot: layer.reason for layer in banner.layers}
+    assert reasons["bend"] == "You mined 100 blocks"
+    assert reasons.get("chief", "3 quests completed") == "3 quests completed"
+
+
+def test_a_short_design_still_ends_on_the_charge():
+    banner = build_banner(_title("thornwright"), data(), thorny_id=1, year=2026)
+    assert [layer.slot for layer in banner.layers] == ["field", "bend", "charge"]
 
 
 def test_banner_with_no_data():
-    banner = build_banner("hearthkeeper", data())
-    field, bend, chief, bordure, charge = banner.layers
-    assert field.color == "green"
-    assert (bend.pattern, bend.color) == ("diagonal_right", "light_gray")
-    assert chief.color == "orange"
-    assert charge.pattern == "bricks"
+    banner = build_banner(_title("fresh_spawn"), data(), thorny_id=1, year=2026)
+    assert banner.name == "Blank Canvas"
+    assert banner.layers[0].reason == "Your first steps in Everthorn"
 
 
 # ---------- Hidden slides ----------
