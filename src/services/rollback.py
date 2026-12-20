@@ -406,7 +406,7 @@ class RollbackService:
         data = self._build_data(year, cutoff, metrics, baseline, server.data.mob_killers, results)
         choice = choose_title(metrics, baseline)
         title = build_title(choice, server.data.titles, len(baseline), results["guild"].name)
-        banner = build_banner(title.key, data)
+        banner = build_banner(title, data, thorny_id, year)
 
         await repo.save_ready(
             thorny_id, year,
