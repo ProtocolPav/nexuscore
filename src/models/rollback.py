@@ -6,19 +6,19 @@ from pydantic import BaseModel, Field, model_validator
 from typing_extensions import Annotated
 
 # Bump when the shape or meaning of computed data changes, so stored Rollbacks are recomputed
-ROLLBACK_VERSION = 2
+ROLLBACK_VERSION = 3
 
 RollbackStatus = Literal["queued", "computing", "ready", "failed"]
 ViewEvent = Literal["opened", "completed", "shared"]
 TitleKey = Literal[
     "deepslate_warden", "thornwright", "lantern_bearer", "cartographer", "ember_walker",
-    "voidtouched", "questsworn", "hearthkeeper", "bladesong", "respawner",
+    "voidtouched", "questsworn", "hearthkeeper", "bladesong", "respawner", "fresh_spawn",
 ]
 DyeColor = Literal[
     "white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
     "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black",
 ]
-BannerSlot = Literal["field", "bend", "chief", "bordure", "charge"]
+BannerSlot = Literal["field", "bend", "chief", "bordure", "accent", "charge"]
 
 Year = Annotated[int, Field(description="The year this Rollback covers", examples=[2026])]
 ThornyID = Annotated[int, Field(description="The ThornyID of the player", examples=[1])]
@@ -56,6 +56,7 @@ class BannerLayerOut(BaseModel):
 
 class BannerOut(BaseModel):
     base: DyeColor
+    name: Optional[str] = Field(description="The design's name, e.g. Moonrise", default=None)
     layers: list[BannerLayerOut]
 
 
