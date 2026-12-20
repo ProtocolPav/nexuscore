@@ -9,6 +9,11 @@ to that page. Every other project gets a new page in the "projects" category, wi
 description as the first paragraph. wiki.page.project_id is dropped: the link now lives
 on the project.
 
+Views that read one of the project_id columns would stop the columns from being dropped,
+so they are dealt with first. A materialized view, such as a yearly snapshot, becomes a
+plain table holding the rows it has now, so its data stays as it was. A plain view is
+dropped and created again from its definition once the columns have changed.
+
 Revision ID: 9d3f1a7c2e54
 Revises: b5e1c8f37a92
 Create Date: 2026-12-19 12:00:00.000000
@@ -17,6 +22,7 @@ Create Date: 2026-12-19 12:00:00.000000
 from typing import Sequence, Union
 
 from alembic import op
+from sqlalchemy import text
 
 
 # revision identifiers, used by Alembic.
@@ -25,8 +31,85 @@ down_revision: Union[str, Sequence[str], None] = 'b5e1c8f37a92'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
+# The columns this migration drops or retypes, as (table, column)
+PROJECT_ID_COLUMNS = (
+    ("projects.project", "project_id"),
+    ("projects.status", "project_id"),
+    ("projects.members", "project_id"),
+    ("wiki.page", "project_id"),
+)
+
+
+def _ident(name: str) -> str:
+    return '"' + name.replace('"', '""') + '"'
+
+
+def _quote(schema: str, name: str) -> str:
+    return f"{_ident(schema)}.{_ident(name)}"
+
+
+def _detach_dependent_views() -> list[tuple[str, str]]:
+    """
+    Finds the views and materialized views that read a project_id column, which Postgres
+    would not let the migration drop. Each materialized view becomes a plain table with
+    its current rows and indexes. Each plain view is dropped, and returned with its
+    definition so it can be created again once the columns have changed.
+    """
+    bind = op.get_bind()
+    columns = ", ".join(f"('{table}'::regclass, '{column}')" for table, column in PROJECT_ID_COLUMNS)
+
+    dependents = bind.execute(text(f"""
+        SELECT DISTINCT v.oid, n.nspname AS schema, v.relname AS name, v.relkind::text AS kind,
+               CASE WHEN v.relkind = 'v' THEN pg_get_viewdef(v.oid) END AS definition
+        FROM pg_depend d
+        JOIN pg_rewrite r ON r.oid = d.objid
+        JOIN pg_class v ON v.oid = r.ev_class
+        JOIN pg_namespace n ON n.oid = v.relnamespace
+        JOIN pg_attribute a ON a.attrelid = d.refobjid AND a.attnum = d.refobjsubid
+        WHERE d.classid = 'pg_rewrite'::regclass
+        AND d.refclassid = 'pg_class'::regclass
+        AND v.oid <> d.refobjid
+        AND (d.refobjid, a.attname) IN ({columns})
+        ORDER BY v.oid
+    """)).all()
+
+    views: list[tuple[str, str]] = []
+
+    for dependent in dependents:
+        name = _quote(dependent.schema, dependent.name)
+
+        if dependent.kind == 'm':
+            indexes = bind.execute(text("""
+                SELECT indexdef FROM pg_indexes
+                WHERE schemaname = :schema AND tablename = :name
+            """), {"schema": dependent.schema, "name": dependent.name}).scalars().all()
+
+            snapshot = _quote(dependent.schema, f"{dependent.name}__snapshot")
+            op.execute(f"CREATE TABLE {snapshot} AS SELECT * FROM {name}")
+            op.execute(f"DROP MATERIALIZED VIEW {name}")
+            op.execute(f"ALTER TABLE {snapshot} RENAME TO {_ident(dependent.name)}")
+            for index in indexes:
+                op.execute(index)
+            op.execute(f"""
+                COMMENT ON TABLE {name} IS
+                'Was a materialized view. Kept as a table of its rows by migration 9d3f1a7c2e54, '
+                'when project IDs became numbers.'
+            """)
+        else:
+            op.execute(f"DROP VIEW {name}")
+            views.append((name, dependent.definition))
+
+    return views
+
+
+def _restore_views(views: list[tuple[str, str]]) -> None:
+    for name, definition in views:
+        op.execute(f"CREATE VIEW {name} AS {definition}")
+
 
 def upgrade() -> None:
+    views = _detach_dependent_views()
+
     # Foreign keys on the string ID come off first
     op.execute("ALTER TABLE projects.status DROP CONSTRAINT status_project_fk")
     op.execute("ALTER TABLE projects.members DROP CONSTRAINT members_project_fk")
@@ -171,10 +254,14 @@ def upgrade() -> None:
     # The link lives on the project now
     op.execute("ALTER TABLE wiki.page DROP COLUMN project_id")
 
+    _restore_views(views)
+
 
 def downgrade() -> None:
     # String IDs come back from the slug of each project's wiki page. Pages created by
     # the upgrade are kept, and wiki.page.project_id points back at their project.
+    views = _detach_dependent_views()
+
     op.execute("ALTER TABLE projects.status DROP CONSTRAINT status_project_fk")
     op.execute("ALTER TABLE projects.members DROP CONSTRAINT members_project_fk")
     op.execute("DROP INDEX IF EXISTS projects.idx_project_status_project_id")
@@ -235,3 +322,5 @@ def downgrade() -> None:
         ADD CONSTRAINT wiki_page_project_fk FOREIGN KEY (project_id) REFERENCES projects.project(project_id)
     """)
     op.execute("CREATE INDEX idx_wiki_pages_project_id ON wiki.page (project_id)")
+
+    _restore_views(views)
