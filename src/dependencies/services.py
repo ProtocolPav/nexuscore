@@ -55,9 +55,11 @@ def get_guild_service(
 
 def get_project_service(
         project_repo: ProjectRepository = Depends(get_project_repo),
-        user_repo: UserRepository = Depends(get_user_repo)
+        user_repo: UserRepository = Depends(get_user_repo),
+        page_repo: PageRepository = Depends(get_wiki_page_repo),
+        content_repo: ContentRepository = Depends(get_wiki_content_repo),
 ) -> ProjectService:
-    return ProjectService(project_repo, user_repo)
+    return ProjectService(project_repo, user_repo, page_repo, content_repo)
 
 def get_pin_service(
         pin_repo: PinRepository = Depends(get_pin_repo),
@@ -144,10 +146,10 @@ def build_rollback_service(database: Database) -> RollbackService:
 def get_wiki_service(
         page_repo: PageRepository = Depends(get_wiki_page_repo),
         content_repo: ContentRepository = Depends(get_wiki_content_repo),
-        project_repo: ProjectRepository = Depends(get_project_repo),
         user_repo: UserRepository = Depends(get_user_repo),
+        project_service: ProjectService = Depends(get_project_service),
 ) -> WikiService:
-    return WikiService(page_repo, content_repo, project_repo, user_repo)
+    return WikiService(page_repo, content_repo, user_repo, project_service)
 
 def get_image_service(
         r2_client: BaseClient = Depends(get_r2_client)

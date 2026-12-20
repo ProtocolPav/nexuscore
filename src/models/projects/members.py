@@ -5,7 +5,7 @@ from src.utils.base import LegacyBaseList
 
 class MembersListModel(LegacyBaseList[user.UserOut]):
     @classmethod
-    async def fetch(cls, db: Database, project_id: str = None, *args) -> "MembersListModel":
+    async def fetch(cls, db: Database, project_id: int = None, *args) -> "MembersListModel":
         data = await db.fetch("""
                                    SELECT user_id FROM projects.members
                                    WHERE project_id = $1
@@ -19,7 +19,7 @@ class MembersListModel(LegacyBaseList[user.UserOut]):
         return cls(root=members)
 
     @staticmethod
-    async def insert_members(db: Database, project_id: str, members: list[int]):
+    async def insert_members(db: Database, project_id: int, members: list[int]):
         async with db.acquire() as conn:
             async with conn.transaction():
                 for member in members:
@@ -30,7 +30,7 @@ class MembersListModel(LegacyBaseList[user.UserOut]):
                                        project_id, member)
 
     @staticmethod
-    async def remove_members(db: Database, project_id: str, members: list[int]):
+    async def remove_members(db: Database, project_id: int, members: list[int]):
         async with db.acquire() as conn:
             async with conn.transaction():
                 for member in members:
