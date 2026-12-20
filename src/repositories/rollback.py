@@ -442,7 +442,8 @@ class RollbackRepository:
             -- A cause that is another player's gamertag was a PvP death: add their xuid for the head
             SELECT c.cause, c.count,
                    (SELECT p.xuid FROM users."user" p
-                    WHERE p.guild_id = $1 AND lower(p.gamertag) = lower(c.cause) AND p.xuid IS NOT NULL
+                    WHERE p.guild_id = $1 AND p.thorny_id <> $4
+                    AND lower(p.gamertag) = lower(c.cause) AND p.xuid IS NOT NULL
                     ORDER BY p.thorny_id DESC LIMIT 1) AS xuid
             FROM causes c
             ORDER BY c.count DESC, c.cause

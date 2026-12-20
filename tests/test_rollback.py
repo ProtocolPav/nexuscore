@@ -240,6 +240,11 @@ def test_a_player_can_be_the_nemesis():
     assert (nemesis.cause, nemesis.count, nemesis.xuid) == ("Jackson LLL", 16, "2535400000000001")
 
 
+def test_a_player_named_like_a_cause_is_not_blamed():
+    causes = [CauseCount(cause="Fall", count=9, xuid="2535400000000002"), CauseCount(cause="zombie", count=2)]
+    assert find_nemesis(causes).cause == "minecraft:zombie"
+
+
 def test_no_nemesis_without_mob_deaths():
     assert find_nemesis([CauseCount(cause="fall", count=2), CauseCount(cause="lava", count=1)]) is None
     assert find_nemesis([]) is None

@@ -300,12 +300,13 @@ def find_nemesis(causes: list[CauseCount]) -> Optional[CauseCount]:
     # most common cause, as `causes` is sorted
     killers: dict[str, CauseCount] = {}
     for cause in causes:
+        name = normalize_cause(cause.cause)
+        # A player named like a death cause ("Fall") doesn't get the blame for falls
+        if not name or name in NON_MOB_CAUSES:
+            continue
         if cause.xuid:
             key, label = f"xuid:{cause.xuid}", cause.cause
         else:
-            name = normalize_cause(cause.cause)
-            if not name or name in NON_MOB_CAUSES:
-                continue
             key = label = f"minecraft:{name}"
 
         seen = killers.get(key)
