@@ -5,6 +5,7 @@ from typing import Annotated, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from src.models.discord import DiscordID
 from src.models.quests.objective import Logic, ObjectiveType
 from src.models.quests.objective_customization.customization import LocationCustomization
 from src.models.quests.objective_targets.target import (
@@ -185,7 +186,7 @@ class RewardOption(BaseModel):
 # ---------- Daily templates ----------
 
 TemplateID = Annotated[int, Field(description="The daily template ID", examples=[12])]
-GuildID = Annotated[int, Field(description="The guild this template belongs to", examples=[123456789012345678])]
+GuildID = Annotated[DiscordID, Field(description="The guild this template belongs to", examples=["123456789012345678"])]
 Name = Annotated[str, Field(description="Internal name of the template", examples=["Sheep Hunt"])]
 Enabled = Annotated[bool, Field(description="Whether this template can be chosen", examples=[True])]
 Weight = Annotated[int, Field(description="Relative chance of this template being chosen", ge=1, examples=[1])]

@@ -3,6 +3,7 @@ from datetime import date
 from pydantic import Field, BaseModel
 from typing_extensions import Annotated, Optional
 
+from src.models.discord import DiscordID
 from src.models.projects.status import Status, StatusSince
 from src.models.users import user
 
@@ -23,10 +24,10 @@ CoverImage = Annotated[str, Field(
     description="The cover image of the project, taken from its wiki page",
     examples=['https://example.com/cover.png']
 )]
-ThreadID = Annotated[int, Field(
+ThreadID = Annotated[DiscordID, Field(
     description="The discord thread ID of the project",
 )]
-GuildID = Annotated[int, Field(
+GuildID = Annotated[DiscordID, Field(
     description="The discord guild ID this project is a part of",
 )]
 ProjectName = Annotated[str, Field(

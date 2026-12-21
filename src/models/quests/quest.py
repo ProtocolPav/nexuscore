@@ -3,6 +3,7 @@ from typing import Annotated, Literal, Optional
 
 from pydantic import Field, BaseModel
 
+from src.models.discord import DiscordID
 from src.models.quests.objective import ObjectiveIn, ObjectiveOut, ObjectiveUpdate
 from src.models.users.user import UserOut
 
@@ -10,9 +11,9 @@ QuestID = Annotated[int, Field(
     description="The Quest ID",
     examples=[732]
 )]
-GuildID = Annotated[int, Field(
+GuildID = Annotated[DiscordID, Field(
     description="The Discord guild ID this quest is a part of",
-    examples=[123456789012345678]
+    examples=["123456789012345678"]
 )]
 StartTime = Annotated[datetime, Field(
     description="The time that this quest begins to be able to be accepted",

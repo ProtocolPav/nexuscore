@@ -5,6 +5,8 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field, model_validator
 from typing_extensions import Annotated
 
+from src.models.discord import DiscordID
+
 # Bump when the shape or meaning of computed data changes, so stored Rollbacks are recomputed
 ROLLBACK_VERSION = 3
 
@@ -266,7 +268,7 @@ class RollbackDataOut(BaseModel):
 class RollbackPlayerDB(BaseModel):
     thorny_id: int
     year: int
-    guild_id: int
+    guild_id: DiscordID
     status: RollbackStatus
     progress: float
     error: Optional[str] = None
@@ -367,7 +369,7 @@ class ServerYearData(BaseModel):
 
 
 class RollbackServerDB(BaseModel):
-    guild_id: int
+    guild_id: DiscordID
     year: int
     data_until: date
     version: int

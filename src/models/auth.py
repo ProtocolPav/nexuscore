@@ -3,6 +3,8 @@ from enum import Enum
 from pydantic import BaseModel, Field, UUID4
 from typing import Literal, Optional
 
+from src.models.discord import DiscordID
+
 
 class Scope(str, Enum):
     GUILDS_READ = "guilds:read"
@@ -67,10 +69,10 @@ class TokenPayload(BaseModel):
                        examples=["123e4567-e89b-12d3-a456-426655440000"])
     tier: Literal["master", "guild"] = Field(description="The tier of the client",
                                             examples=["master", "guild"])
-    guild_id: Optional[int] = Field(description="The guild ID of the client.\n"
+    guild_id: Optional[DiscordID] = Field(description="The guild ID of the client.\n"
                                                 "> [!tip]\n"
                                                 "> Master clients looking for guild-scoped actions must request a token with guild_id",
-                                    examples=[123456789012345678],
+                                    examples=["123456789012345678"],
                                     default=None)
     scopes: list[Scope] = Field(description="The scopes granted by the token, could be a subset of requested scopes",
                              examples=[["guilds:write", "guilds:read"]])
@@ -82,8 +84,8 @@ class TokenPayload(BaseModel):
 class ClientCreateRequest(BaseModel):
     client_name: str = Field(description="The name of the client",
                             examples=["My cool client"])
-    guild_id: int = Field(description="The guild ID of the client",
-                         examples=[123456789012345678])
+    guild_id: DiscordID = Field(description="The guild ID of the client",
+                         examples=["123456789012345678"])
     scopes: list[Scope] = Field(description="The requested scopes of the client",
                              examples=[["guilds:write", "guilds:read"]])
 

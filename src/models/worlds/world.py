@@ -4,9 +4,11 @@ from typing import Literal, Optional
 from pydantic import Field, BaseModel
 from typing_extensions import Annotated
 
-GuildID = Annotated[int, Field(
+from src.models.discord import DiscordID
+
+GuildID = Annotated[DiscordID, Field(
     description="The guild ID that corresponds to this world",
-    examples=[123456789012345678]
+    examples=["123456789012345678"]
 )]
 OverworldBorder = Annotated[float, Field(
     description="The Overworld border size",

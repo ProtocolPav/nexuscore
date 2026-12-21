@@ -97,6 +97,7 @@ from src.repositories.quest import QuestRepository
 - Use `.model_json_schema()` not `.schema()` for schema generation
 - Use `model_validate()` not `.parse_obj()` for validation
 - Use `model_dump()` not `.dict()` for serialization
+- Type Discord snowflake IDs (guild, user, channel, thread, ...) as `DiscordID` from `src.models.discord`. They are larger than 2^53, so JSON output returns them as strings (JavaScript would round a number); input accepts an int or a string, and in Python they stay `int`
 
 ### Async/Await
 - All database operations use `asyncpg` and must be async

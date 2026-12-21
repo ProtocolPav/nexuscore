@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from typing_extensions import Optional, Annotated
 
+from src.models.discord import DiscordID
 from src.models.projects.project import ProjectOut
 from src.models.users.user import UserOut
 from src.models.wiki.content import ContentIn, ContentOut
@@ -21,9 +22,9 @@ AuthorID = Annotated[int, Field(
     description="The ThornyID of the page author",
     examples=[12]
 )]
-GuildID = Annotated[int, Field(
+GuildID = Annotated[DiscordID, Field(
     description="The Discord guild ID this page is registered in.",
-    examples=[123456789012345678]
+    examples=["123456789012345678"]
 )]
 Title = Annotated[str, Field(
     description="The title of the wiki page",

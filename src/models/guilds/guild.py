@@ -1,11 +1,12 @@
 from pydantic import Field, BaseModel
 from typing_extensions import Annotated
 
+from src.models.discord import DiscordID
 from src.models.guilds import ChannelOut, FeatureOut
 
-GuildId = Annotated[int, Field(
+GuildId = Annotated[DiscordID, Field(
     description="The Discord guild ID",
-    examples=[631936703190440136]
+    examples=["631936703190440136"]
 )]
 GuildName = Annotated[str, Field(
     description="The name of the guild",

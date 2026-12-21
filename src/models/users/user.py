@@ -4,6 +4,7 @@ from enum import Enum
 from pydantic import Field, BaseModel
 from typing_extensions import Annotated, Optional
 
+from src.models.discord import DiscordID
 from src.models.users.profile import ProfileOut
 from src.utils.pagination import CursorQuery
 
@@ -11,13 +12,13 @@ ThornyID = Annotated[int, Field(
     description="The ThornyID of a user. This is a unique number",
     examples=[34]
 )]
-UserID = Annotated[int, Field(
+UserID = Annotated[DiscordID, Field(
     description="The Discord user ID.",
-    examples=[123456789012345678]
+    examples=["123456789012345678"]
 )]
-GuildID = Annotated[int, Field(
+GuildID = Annotated[DiscordID, Field(
     description="The Discord guild ID this user is registered in.",
-    examples=[123456789012345678]
+    examples=["123456789012345678"]
 )]
 JoinDate = Annotated[date, Field(
     description="The date the ThornyID was created. Usually when a user joins the guild",
@@ -156,7 +157,7 @@ class UserQuery(CursorQuery):
     # Identity
     search: Optional[str] = Field(default=None, description="Case-insensitive partial match on username, gamertag and whitelist", examples=["pav"])
     thorny_ids: Optional[list[int]] = Field(default=None, description="Only these ThornyIDs", examples=[[34, 35]])
-    user_ids: Optional[list[int]] = Field(default=None, description="Only these Discord user IDs", examples=[[123456789012345678]])
+    user_ids: Optional[list[DiscordID]] = Field(default=None, description="Only these Discord user IDs", examples=[["123456789012345678"]])
     gamertags: Optional[list[str]] = Field(default=None, description="Exact gamertag match, ignoring case", examples=[["ProtocolPav"]])
     xuids: Optional[list[str]] = Field(default=None, description="Only these XUIDs", examples=[["1234567890"]])
 

@@ -4,13 +4,15 @@ from typing import Optional
 from pydantic import Field, BaseModel
 from typing_extensions import Annotated
 
+from src.models.discord import DiscordID
+
 ThornyID = Annotated[int, Field(
     description="The ThornyID of the user",
     examples=[543]
 )]
-UserID = Annotated[int, Field(
+UserID = Annotated[DiscordID, Field(
     description="The Discord ID of the user",
-    examples=[18463748938364]
+    examples=["18463748938364"]
 )]
 Session = Annotated[datetime, Field(
     description="The date and time when the session started",

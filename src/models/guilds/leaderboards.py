@@ -4,13 +4,14 @@ from datetime import datetime, date
 from pydantic import BaseModel, Field
 
 from src.dependencies.database import Database
+from src.models.discord import DiscordID
 from src.models.quests.daily import DAILY_QUEST_TYPE
 
 
 class LeaderboardEntry(BaseModel):
     value: float | int = Field(description="The value of the leaderboard, if it's playtime then it is seconds, etc.")
     thorny_id: int
-    discord_id: int
+    discord_id: DiscordID = Field(description="The Discord user ID", examples=["123456789012345678"])
 
 
 class LeaderboardModel(BaseModel):

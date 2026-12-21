@@ -11,6 +11,7 @@ from src.dependencies.auth.token import create_token
 from src.dependencies.database import db
 from src.errors import InvalidCredentials
 from src.models.auth import ClientCreateRequest, ClientCreateResponse, TokenPayload, TokenResponse, Scope
+from src.models.discord import DiscordID
 
 auth_router = APIRouter(prefix="/auth", tags=["Authentication"])
 ph = PasswordHasher()
@@ -21,7 +22,7 @@ async def get_token(
                                default="client_credentials"),
         scope: str = Form(description="The scopes to request. Leave empty for all available scopes.",
                           default=""),
-        guild_id: Optional[int] = Form(description="The guild ID to request a token for.\n"
+        guild_id: Optional[DiscordID] = Form(description="The guild ID to request a token for.\n"
                                                    "> [!warning]\n"
                                                    "> Used only for master clients looking to perform guild-scoped actions.",
                                        default=None),

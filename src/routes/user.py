@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, Query, Security
 from starlette import status
@@ -8,6 +8,7 @@ from src.dependencies.services import get_user_service
 from src.dependencies.database import db
 
 from src.models.auth import TokenPayload, Scope
+from src.models.discord import DiscordID
 from src.models.users import user, playtime, interactions
 from src.models.users.profile import ProfileOut, ProfileUpdate
 
@@ -52,7 +53,7 @@ async def list_users(
 async def lookup_user(
         gamertag: str = None,
         whitelist: str = None,
-        discord_id: int = None,
+        discord_id: Optional[DiscordID] = None,
         auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_MEMBERS_READ]),
         service: UserService = Depends(get_user_service),
 ) -> user.UserOut:
