@@ -30,7 +30,9 @@ async def create_quest_progress(
     Create New Quest Progress
 
     Adds a new quest to a user, tracking their progress.
-    Automatically sets the quest progress to "active".
+    The progress is `active` and every objective starts `pending`: the game client starts
+    the first objective (setting its `start_time`) once the player is actually playing.
+    The quest's `start_time` is the first objective's, so it stays null until then.
 
     Quests can only be accepted while they are running, and daily quests only once per user.
     """
@@ -106,6 +108,9 @@ async def accept_daily_quest(
     Safe to call repeatedly: if the user already accepted today's daily, their existing
     progress is returned, whatever its status (active, completed, failed or abandoned).
     Clients should call this when a player joins, and again when their daily finishes.
+
+    A newly accepted daily has every objective `pending`, as with any other quest:
+    the game client starts the first one.
     """
     return await service.accept_current(auth.guild_id, thorny_id)
 

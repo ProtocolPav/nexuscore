@@ -82,8 +82,10 @@ class ObjectiveProgressRepository:
 
     async def fetch_all(self, progress_id: int) -> list[ObjectiveProgressDB]:
         data = await self.db.fetch("""
-            SELECT * from quests_v3.objective_progress
-            WHERE progress_id = $1
+            SELECT op.* FROM quests_v3.objective_progress op
+            JOIN quests_v3.objective o ON o.objective_id = op.objective_id
+            WHERE op.progress_id = $1
+            ORDER BY o.order_index
         """, progress_id)
 
         return [ObjectiveProgressDB.model_validate(dict(o)) for o in data]
