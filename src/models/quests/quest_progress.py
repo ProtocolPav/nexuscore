@@ -23,15 +23,18 @@ AcceptTime = Annotated[datetime, Field(
     examples=['2024-05-05 05:34:21.123456']
 )]
 StartTime = Annotated[Optional[datetime], Field(
-    description="The time the user actually started to complete the quest",
+    description="The time the user actually started the quest: when their first objective started. "
+                "Null until then. Not stored: it is read from the objectives' start times",
     examples=['2024-05-05 05:34:21.123456']
 )]
 EndTime = Annotated[Optional[datetime], Field(
     description="The time the user ended the quest, either by failing or completing it",
     examples=['2024-05-05 05:34:21.123456']
 )]
-Status = Annotated[Literal['active', 'pending', 'completed', 'failed', 'abandoned'], Field(
+Status = Annotated[Literal['active', 'completed', 'failed', 'abandoned'], Field(
     description="The status of the quest.\n"
+                "- `active`: accepted and not finished. The player has started it once `start_time` is set\n"
+                "- `completed`: the player finished every objective\n"
                 "- `failed`: the player genuinely failed (e.g. died, ran out of time)\n"
                 "- `abandoned`: the player chose to drop the quest, or the quest expired while unfinished",
     examples=['active']
@@ -43,12 +46,12 @@ class QuestProgressDB(BaseModel):
     thorny_id: ThornyID
     quest_id: QuestID
     accept_time: AcceptTime
-    start_time: Optional[StartTime]
     end_time: Optional[EndTime]
     status: Status
 
 
 class QuestProgressOut(QuestProgressDB):
+    start_time: StartTime
     objectives: list[ObjectiveProgressOut]
 
 
@@ -58,7 +61,6 @@ class QuestProgressIn(BaseModel):
 
 
 class QuestProgressUpdate(BaseModel):
-    start_time: Optional[StartTime] = None
     end_time: Optional[EndTime] = None
     status: Optional[Status] = None
     objectives: Optional[list[ObjectiveProgressUpdate]] = []

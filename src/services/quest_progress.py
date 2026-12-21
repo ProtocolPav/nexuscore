@@ -8,7 +8,7 @@ from src.errors import AlreadyExists, BadRequest, ProgressFinished
 from src.models.quests.daily import DAILY_QUEST_TYPE
 from src.models.quests.objective import ObjectiveDB, ObjectiveOut
 from src.models.quests.objective_customization.progress import CUSTOMIZATION_TYPE_MAP, CustomizationProgress
-from src.models.quests.objective_progress import ObjectiveProgressIn, ObjectiveProgressOut
+from src.models.quests.objective_progress import ObjectiveProgressDB, ObjectiveProgressIn, ObjectiveProgressOut
 from src.models.quests.objective_targets.progress import TARGET_TYPE_MAP
 from src.models.quests.quest import QuestDB, QuestIn, QuestOut, QuestQuery, QuestUpdate
 from src.models.quests.quest_progress import QuestProgressDB, QuestProgressIn, QuestProgressOut, QuestProgressUpdate
@@ -25,6 +25,15 @@ from src.utils.tracing import traced
 
 
 FINISHED_STATUSES = ("completed", "failed", "abandoned")
+
+
+def quest_start_time(objectives: list[ObjectiveProgressDB]) -> Optional[datetime]:
+    """
+    When the player started the quest: the start of their first objective.
+    None while no objective has started, i.e. they accepted the quest but haven't begun it.
+    """
+    start_times = [o.start_time for o in objectives if o.start_time is not None]
+    return min(start_times) if start_times else None
 
 
 class QuestProgressService:
@@ -45,6 +54,7 @@ class QuestProgressService:
 
         return QuestProgressOut(
             **quest.model_dump(),
+            start_time=quest_start_time(objectives_db),
             objectives=[ObjectiveProgressOut(**o.model_dump()) for o in objectives_db]
         )
 
@@ -177,18 +187,8 @@ class QuestProgressService:
                     conn
                 )
 
-        quest_update = QuestProgressUpdate(**{
-            "objectives": [
-                {
-                    "objective_id": objectives_db[0].objective_id,
-                    "status": "active",
-                    "start_time": datetime.now()
-                }
-            ]
-        })
-
-        await self.update(quest_progress_db.progress_id, quest_update)
-
+        # Every objective stays pending: the game client starts the first one once the
+        # player is actually in game, so its start time (and the quest's) is accurate.
         return await self._to_out(quest_progress_db)
 
     @traced

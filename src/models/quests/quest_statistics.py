@@ -57,8 +57,11 @@ class QuestStatisticsOut(BaseModel):
 
     # Funnel
     total_accepts: int = Field(description="Total number of times this quest has been accepted")
-    total_pending: int = Field(description="Players who accepted but never started the quest")
-    total_started: int = Field(description="Players who actively began working on objectives")
+    total_pending: int = Field(description="Players who accepted the quest and haven't started it yet. "
+                                           "Attempts that ended before being started aren't included")
+    total_playing: int = Field(description="Players who started the quest and haven't finished it yet")
+    total_started: int = Field(description="Players who started the quest, i.e. began its first objective, "
+                                           "whether or not they have finished it")
     total_completed: int = Field(description="Players who completed the quest")
     total_failed: int = Field(description="Players who genuinely failed the quest")
     total_abandoned: int = Field(description="Players who dropped the quest, or whose quest expired unfinished")
@@ -72,7 +75,8 @@ class QuestStatisticsOut(BaseModel):
         examples=[0.90]
     )
 
-    # Timing (all based on start_time -> end_time for completed quests only)
+    # Timing (all based on start_time -> end_time for completed quests only, where a quest
+    # starts when its first objective does)
     avg_completion_time_seconds: Optional[int] = Field(
         description="Average time in seconds to complete the quest",
         default=None
