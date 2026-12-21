@@ -231,6 +231,7 @@ class QuestService:
             quest_type=summary['quest_type'],
             total_accepts=total_accepts,
             total_pending=summary['total_pending'] or 0,
+            total_playing=summary['total_playing'] or 0,
             total_started=total_started,
             total_completed=total_completed,
             total_failed=summary['total_failed'] or 0,

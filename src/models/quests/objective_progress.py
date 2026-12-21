@@ -17,7 +17,8 @@ ObjectiveID = Annotated[int, Field(
     examples=[22]
 )]
 StartTime = Annotated[datetime, Field(
-    description="The time that this objective was started on",
+    description="The time that this objective was started on. Set by the game client when the "
+                "objective becomes active, so it is null while the objective is pending",
     examples=['2024-05-05T05:34:21Z']
 )]
 EndTime = Annotated[datetime, Field(

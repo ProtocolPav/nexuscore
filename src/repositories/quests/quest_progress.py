@@ -75,7 +75,7 @@ class QuestProgressRepository:
                 FROM quests_v3.quest q
                 WHERE qp.quest_id = q.quest_id
                     AND q.end_time <= now()
-                    AND qp.status IN ('active', 'pending')
+                    AND qp.status = 'active'
                 RETURNING qp.progress_id
             """)
 
@@ -128,11 +128,10 @@ class QuestProgressRepository:
 
         await conn.execute("""
             UPDATE quests_v3.quest_progress
-            SET start_time = $1,
-                end_time = $2,
-                status = $3
-            WHERE progress_id = $4
-        """, updated.start_time, updated.end_time, updated.status, updated.progress_id)
+            SET end_time = $1,
+                status = $2
+            WHERE progress_id = $3
+        """, updated.end_time, updated.status, updated.progress_id)
 
         return updated
 

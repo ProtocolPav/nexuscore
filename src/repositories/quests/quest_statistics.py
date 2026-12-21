@@ -22,38 +22,41 @@ class QuestStatisticsRepository:
                 q.quest_type,
 
                 COUNT(qp.progress_id)                                           AS total_accepts,
-                COUNT(qp.progress_id) FILTER (WHERE qp.status = 'pending')      AS total_pending,
+                -- Started: the player has begun at least one objective.
+                -- Pending/playing split the attempts that are still active by that.
                 COUNT(qp.progress_id) FILTER (WHERE qp.status = 'active'
-                                                 OR qp.status = 'completed'
-                                                 OR qp.status = 'failed'
-                                                 OR qp.status = 'abandoned')    AS total_started,
+                                                 AND NOT qs.started)            AS total_pending,
+                COUNT(qp.progress_id) FILTER (WHERE qp.status = 'active'
+                                                 AND qs.started)                AS total_playing,
+                COUNT(qp.progress_id) FILTER (WHERE qs.started)                 AS total_started,
                 COUNT(qp.progress_id) FILTER (WHERE qp.status = 'completed')    AS total_completed,
                 COUNT(qp.progress_id) FILTER (WHERE qp.status = 'failed')       AS total_failed,
                 COUNT(qp.progress_id) FILTER (WHERE qp.status = 'abandoned')    AS total_abandoned,
 
-                -- Timing (seconds): only for completed rows that have both start and end
+                -- Timing (seconds): only for completed rows that have both start and end.
+                -- A quest starts when its first objective does.
                 AVG(
-                    EXTRACT(EPOCH FROM (qp.end_time - qp.start_time))
+                    EXTRACT(EPOCH FROM (qp.end_time - qs.start_time))
                 ) FILTER (WHERE qp.status = 'completed'
-                            AND qp.start_time IS NOT NULL
+                            AND qs.start_time IS NOT NULL
                             AND qp.end_time   IS NOT NULL)                      AS avg_completion_time_seconds,
 
                 PERCENTILE_CONT(0.5) WITHIN GROUP (
-                    ORDER BY EXTRACT(EPOCH FROM (qp.end_time - qp.start_time))
+                    ORDER BY EXTRACT(EPOCH FROM (qp.end_time - qs.start_time))
                 ) FILTER (WHERE qp.status = 'completed'
-                            AND qp.start_time IS NOT NULL
+                            AND qs.start_time IS NOT NULL
                             AND qp.end_time   IS NOT NULL)                      AS median_completion_time_seconds,
 
                 MIN(
-                    EXTRACT(EPOCH FROM (qp.end_time - qp.start_time))
+                    EXTRACT(EPOCH FROM (qp.end_time - qs.start_time))
                 ) FILTER (WHERE qp.status = 'completed'
-                            AND qp.start_time IS NOT NULL
+                            AND qs.start_time IS NOT NULL
                             AND qp.end_time   IS NOT NULL)                      AS fastest_completion_seconds,
 
                 MAX(
-                    EXTRACT(EPOCH FROM (qp.end_time - qp.start_time))
+                    EXTRACT(EPOCH FROM (qp.end_time - qs.start_time))
                 ) FILTER (WHERE qp.status = 'completed'
-                            AND qp.start_time IS NOT NULL
+                            AND qs.start_time IS NOT NULL
                             AND qp.end_time   IS NOT NULL)                      AS slowest_completion_seconds,
 
                 COUNT(DISTINCT qp.thorny_id)                                    AS unique_players,
@@ -62,6 +65,13 @@ class QuestStatisticsRepository:
 
             FROM quests_v3.quest q
             LEFT JOIN quests_v3.quest_progress qp ON qp.quest_id = q.quest_id
+            LEFT JOIN LATERAL (
+                SELECT
+                    MIN(op.start_time)                          AS start_time,
+                    COALESCE(BOOL_OR(op.status <> 'pending'), false) AS started
+                FROM quests_v3.objective_progress op
+                WHERE op.progress_id = qp.progress_id
+            ) qs ON true
             LEFT JOIN (
                 SELECT thorny_id, COUNT(*) AS attempt_count
                 FROM quests_v3.quest_progress
@@ -125,12 +135,18 @@ class QuestStatisticsRepository:
         Returns an empty list if no completions exist yet — not an error condition.
         """
         rows = await self.db.fetch("""
-            SELECT EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_seconds
-            FROM quests_v3.quest_progress
-            WHERE quest_id = $1
-              AND status = 'completed'
-              AND start_time IS NOT NULL
-              AND end_time   IS NOT NULL
+            SELECT EXTRACT(EPOCH FROM (qp.end_time - qs.start_time)) AS duration_seconds
+            FROM quests_v3.quest_progress qp
+            -- A quest starts when its first objective does
+            CROSS JOIN LATERAL (
+                SELECT MIN(op.start_time) AS start_time
+                FROM quests_v3.objective_progress op
+                WHERE op.progress_id = qp.progress_id
+            ) qs
+            WHERE qp.quest_id = $1
+              AND qp.status = 'completed'
+              AND qs.start_time IS NOT NULL
+              AND qp.end_time   IS NOT NULL
         """, quest_id)
 
         return [float(r['duration_seconds']) for r in rows]
