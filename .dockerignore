@@ -73,6 +73,7 @@ target/
 
 # Virtual environment
 .env
+tests.env
 .venv/
 venv/
 
