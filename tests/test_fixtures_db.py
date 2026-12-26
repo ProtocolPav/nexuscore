@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable, Iterator
 import httpx
 import pytest
 from dev_tools import database
+from dev_tools.fixtures.activity import ONLINE
 from dev_tools.fixtures.clients import CLIENTS, Client
 from dev_tools.fixtures.guilds import GUILD_ID, OTHER_GUILD_ID
 from dev_tools.fixtures.players import PAVEL_DISCORD_ID, PAVEL_THORNY_ID, PLAYERS
@@ -92,6 +93,31 @@ def test_a_guild_only_has_its_own_players(guild_id: int):
             assert response.status_code == 200, response.text
             found |= {user["thorny_id"] for user in response.json()["items"]}
         assert found == {player.thorny_id for player in PLAYERS if player.guild_id == guild_id}
+
+    _with_api(test)
+
+
+def test_there_is_a_year_of_activity():
+    async def test(api: httpx.AsyncClient) -> None:
+        headers = await _sign_in(api, _client("Master Client"), GUILD_ID)
+
+        response = await api.get("/guilds/me/playtime", headers=headers)
+        assert response.status_code == 200, response.text
+        # The first and last of the 13 months can have only just begun or ended
+        assert all(month["total"] > 0 for month in response.json()["monthly_playtime"][1:12])
+
+        response = await api.get("/guilds/me/online", headers=headers)
+        assert response.status_code == 200, response.text
+        players = {player.thorny_id for player in PLAYERS if player.guild_id == GUILD_ID}
+        assert {member["thorny_id"] for member in response.json()} == players & set(ONLINE)
+
+        for kind in ("mine", "place", "use", "kill", "die"):
+            response = await api.get(
+                "/guilds/me/interactions", params={"interaction_types": kind, "thorny_ids": PAVEL_THORNY_ID},
+                headers=headers,
+            )
+            assert response.status_code == 200, response.text
+            assert response.json()
 
     _with_api(test)
 

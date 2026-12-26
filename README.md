@@ -8,7 +8,7 @@ Environment Variables:
 
 ## Development database
 
-`uv run reset-db` deletes the database `nexuscore_dev` and creates it again, with all migrations and a made-up server to test with. Run it whenever something breaks or you switch branches. It takes about a second.
+`uv run reset-db` deletes the database `nexuscore_dev` and creates it again, with all migrations and a made-up server to test with. Run it whenever something breaks or you switch branches. It takes a few seconds.
 
 1. Copy `tests.env.example` to `tests.env` and fill in the password of your local Postgres.
 2. Run `uv run reset-db`.
