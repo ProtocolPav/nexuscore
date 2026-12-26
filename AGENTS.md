@@ -27,6 +27,23 @@ pip install -r requirements.txt
 PYTHONPATH=. python -m fastapi run src/main.py --host 0.0.0.0 --port 8000
 ```
 
+### Development database
+```bash
+uv run reset-db            # nexuscore_dev, created again with all migrations and test data
+uv run reset-db events     # nexuscore_dev_events, for working on a feature next to another one
+uv run reset-db events --delete
+```
+It needs `tests.env`, see Testing. Only use databases with these names, because others can hold data that must be kept. The test data is in `tools/dev_tools/fixtures/`, and the keys and ids are in `README.md`.
+
+### Migrations
+```bash
+uv run alembic revision --head heads -m "<short-description>"
+uv run alembic upgrade heads
+```
+Always use `heads`, because branches that were merged separately can each end in their own migration. Never change `down_revision` in a migration that has already run somewhere: Alembic then skips the new parent without an error.
+
+Follow `.agents/skills/database-change/SKILL.md` for every change to the database. It includes updating the test data.
+
 ### Docker
 ```bash
 docker build -t nexuscore .
@@ -144,6 +161,9 @@ src/
 ├── tasks/               # Background loops started from the app lifespan (quests, rollback workers)
 ├── utils/               # Utility classes and functions
 └── errors.py            # Custom exception classes
+
+tools/dev_tools/         # Development commands
+└── fixtures/            # Test data for the development database
 ```
 
 ## Common Patterns
@@ -220,7 +240,7 @@ Tests in files ending in `_db.py` need Postgres, and are skipped until you set i
 
 GitHub Actions runs all tests, including the database ones, on every pull request (`.github/workflows/tests.yml`).
 
-The `test` command comes from the `tools/` package, which is only installed in development.
+The `test` and `reset-db` commands come from the `tools/` package, which is only installed in development.
 
 ## Linting
 
