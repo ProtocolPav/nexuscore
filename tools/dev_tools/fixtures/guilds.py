@@ -22,3 +22,8 @@ async def load(connection: asyncpg.Connection) -> None:
         for guild_id, (_, features) in GUILDS.items()
         for feature in features
     ])
+    # The size of the map in each dimension
+    await insert(connection, "server.world", [
+        {"guild_id": guild_id, "overworld_border": 10000, "nether_border": 5000, "end_border": 5000}
+        for guild_id in GUILDS
+    ])
