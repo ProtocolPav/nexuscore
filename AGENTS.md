@@ -210,10 +210,17 @@ async def create_quest(
 
 ## Testing
 
-Unit tests for pure logic (no database) live in `tests/`. pytest is not a project dependency, so run them with:
+Tests live in `tests/`. Run them from the project folder with:
 ```bash
-uv run --with pytest pytest tests
+uv run test
 ```
+Anything after it goes to pytest, e.g. `uv run test tests/test_project.py -k name`.
+
+Tests in files ending in `_db.py` need a migrated database, and are skipped when the `DATABASE_*` environment variables don't point at one. They add their own guilds and remove them afterwards.
+
+GitHub Actions runs all tests, including the database ones, on every pull request (`.github/workflows/tests.yml`).
+
+The `test` command comes from the `tools/` package, which is only installed in development.
 
 ## Linting
 
