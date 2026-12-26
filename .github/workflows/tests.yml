@@ -1,0 +1,63 @@
+name: Tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A new push replaces the run of the previous one
+concurrency:
+  group: tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      postgres:
+        image: postgres:14.17-alpine
+        env:
+          POSTGRES_DB: nexuscore
+          POSTGRES_USER: nexuscore
+          POSTGRES_PASSWORD: nexuscore
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nexuscore"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+
+    # Made up: the tests only reach the database above
+    env:
+      DATABASE_NAME: nexuscore
+      DATABASE_USER: nexuscore
+      DATABASE_PASSWORD: nexuscore
+      DATABASE_HOST: localhost
+      DATABASE_PORT: 5432
+      JWT_SECRET: only-used-by-the-tests-on-github-actions
+      WEBHOOK_URL: http://localhost:9
+      R2_ACCOUNT_ID: test
+      R2_ACCESS_KEY: test
+      R2_SECRET_KEY: test
+      R2_BUCKET_NAME: test
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          # The same as in the Dockerfile
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Migrate the database
+        run: uv run alembic upgrade head
+
+      - name: Run the tests
+        run: uv run test
