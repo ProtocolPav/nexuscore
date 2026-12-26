@@ -33,7 +33,10 @@ async def partial_update_world(
 
 
 @world_router.post('/items', status_code=status.HTTP_201_CREATED)
-async def create_item(body: items.ItemCreateModel) -> items.ItemModel:
+async def create_item(
+        body: items.ItemCreateModel,
+        _: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_WRITE]),
+) -> items.ItemModel:
     """
     Create New Item
 
@@ -55,7 +58,9 @@ async def create_item(body: items.ItemCreateModel) -> items.ItemModel:
 
 
 @world_router.get('/items')
-async def list_items() -> items.ItemListModel:
+async def list_items(
+        _: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_READ]),
+) -> items.ItemListModel:
     """
     Get All Item
 
@@ -67,7 +72,10 @@ async def list_items() -> items.ItemListModel:
 
 
 @world_router.get('/items/{item_id}')
-async def get_item(item_id: str) -> items.ItemModel:
+async def get_item(
+        item_id: str,
+        _: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_READ]),
+) -> items.ItemModel:
     """
     Get Item
 
@@ -80,7 +88,11 @@ async def get_item(item_id: str) -> items.ItemModel:
 
 @world_router.patch('/items/{item_id}')
 @world_router.put('/items/{item_id}')
-async def partial_update_item(item_id: str, body: items.ItemUpdateModel) -> items.ItemModel:
+async def partial_update_item(
+        item_id: str,
+        body: items.ItemUpdateModel,
+        _: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_WRITE]),
+) -> items.ItemModel:
     """
     Update Item
 
