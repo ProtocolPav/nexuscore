@@ -7,10 +7,11 @@ from datetime import datetime
 
 import asyncpg
 
-from dev_tools.fixtures import clients, guilds
+from dev_tools.fixtures import clients, guilds, players
 
 
 async def load(connection: asyncpg.Connection, now: datetime) -> None:
     """Fills an empty, migrated database. Dates count back from `now`."""
     await guilds.load(connection)
     await clients.load(connection)
+    await players.load(connection, now)
