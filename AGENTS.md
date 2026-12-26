@@ -216,7 +216,7 @@ uv run test
 ```
 Anything after it goes to pytest, e.g. `uv run test tests/test_project.py -k name`.
 
-Tests in files ending in `_db.py` need a migrated database, and are skipped when the `DATABASE_*` environment variables don't point at one. They add their own guilds and remove them afterwards.
+Tests in files ending in `_db.py` need Postgres, and are skipped until you set it up. Copy `tests.env.example` to `tests.env` and fill in the password. Environment variables win over the file. The tests create and migrate the database themselves, and refuse any database whose name doesn't end in `_test`. A new database test file needs `pytestmark = pytest.mark.usefixtures("test_database")`.
 
 GitHub Actions runs all tests, including the database ones, on every pull request (`.github/workflows/tests.yml`).
 
