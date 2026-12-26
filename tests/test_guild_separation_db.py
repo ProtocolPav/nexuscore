@@ -1,7 +1,6 @@
 """
-One guild can't read or change another guild's things, against a real, migrated database.
-Skipped unless the DATABASE_* environment variables point at one. Uses its own guilds,
-removed afterwards.
+One guild can't read or change another guild's things, against the test database.
+Uses its own guilds, removed afterwards.
 """
 import asyncio
 from dataclasses import dataclass
@@ -14,6 +13,8 @@ from src.dependencies.auth.token import create_token
 from src.dependencies.database import Database, get_db
 from src.models.auth import Scope
 from src.routes import api_router
+
+pytestmark = pytest.mark.usefixtures("test_database")
 
 GUILD_ID = 987654322
 OTHER_GUILD_ID = 987654323
@@ -101,10 +102,7 @@ async def _guild(database: Database, app: FastAPI, guild_id: int) -> Guild:
 
 async def _with_guilds(test) -> None:
     database = Database()
-    try:
-        await asyncio.wait_for(database.init_pool(), timeout=3)
-    except Exception:
-        pytest.skip("No database available")
+    await database.init_pool()
 
     app = FastAPI()
     app.include_router(api_router)
