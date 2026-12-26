@@ -20,7 +20,6 @@ jobs:
       postgres:
         image: postgres:14.17-alpine
         env:
-          POSTGRES_DB: nexuscore
           POSTGRES_USER: nexuscore
           POSTGRES_PASSWORD: nexuscore
         ports:
@@ -33,7 +32,7 @@ jobs:
 
     # Made up: the tests only reach the database above
     env:
-      DATABASE_NAME: nexuscore
+      DATABASE_NAME: nexuscore_test
       DATABASE_USER: nexuscore
       DATABASE_PASSWORD: nexuscore
       DATABASE_HOST: localhost
@@ -56,8 +55,6 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      - name: Migrate the database
-        run: uv run alembic upgrade head
-
+      # Creates and migrates the database first
       - name: Run the tests
         run: uv run test
