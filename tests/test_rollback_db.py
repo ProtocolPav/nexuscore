@@ -1,6 +1,5 @@
 """
-Rollback queries against a real, migrated database. Skipped unless the DATABASE_*
-environment variables point at one. Uses its own guild and players, removed afterwards.
+Rollback queries against the test database. Uses its own guild and players, removed afterwards.
 """
 import asyncio
 from datetime import date
@@ -11,17 +10,9 @@ from src.dependencies.database import Database
 from src.repositories.rollback import RollbackRepository
 from src.utils.rollback import year_window
 
+pytestmark = pytest.mark.usefixtures("test_database")
+
 GUILD_ID = 987654321
-
-
-async def _connect() -> Database | None:
-    database = Database()
-    try:
-        await asyncio.wait_for(database.init_pool(), timeout=3)
-    except Exception:
-        return None
-
-    return database
 
 
 async def _clean(database: Database) -> None:
@@ -35,9 +26,8 @@ async def _clean(database: Database) -> None:
 
 
 async def _with_player(test) -> None:
-    database = await _connect()
-    if database is None:
-        pytest.skip("No database available")
+    database = Database()
+    await database.init_pool()
 
     try:
         await _clean(database)

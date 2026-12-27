@@ -1,6 +1,8 @@
 from opentelemetry import trace
 
 from src.errors import BadRequest, NotFound
+from src.models.users.interactions import InteractionSummary
+from src.models.users.playtime import PlaytimeSummary
 from src.models.users.profile import ProfileOut, ProfileUpdate
 from src.models.users.user import UserDB, UserOut, UserIn, UserUpdate, UserQuery
 
@@ -132,3 +134,23 @@ class UserService:
 
         profile_db = await self.user_repo.update_profile(guild_id, thorny_id, model)
         return ProfileOut(**profile_db.model_dump())
+
+    @traced
+    async def get_playtime(self, guild_id: int, thorny_id: int) -> PlaytimeSummary:
+        span = trace.get_current_span()
+        span.set_attribute("guild.id", guild_id)
+        span.set_attribute("user.thorny_id", thorny_id)
+
+        # Raises a 404 when the user isn't in this guild
+        await self.user_repo.fetch(guild_id, thorny_id)
+        return await PlaytimeSummary.fetch(self.user_repo.db, thorny_id)
+
+    @traced
+    async def get_interactions(self, guild_id: int, thorny_id: int) -> InteractionSummary:
+        span = trace.get_current_span()
+        span.set_attribute("guild.id", guild_id)
+        span.set_attribute("user.thorny_id", thorny_id)
+
+        # Raises a 404 when the user isn't in this guild
+        await self.user_repo.fetch(guild_id, thorny_id)
+        return await InteractionSummary.fetch(self.user_repo.db, thorny_id)

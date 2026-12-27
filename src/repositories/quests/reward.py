@@ -12,11 +12,12 @@ class RewardRepository:
     def __init__(self, db: Database):
         self.db = db
 
-    async def fetch(self, reward_id: int) -> RewardDB:
+    async def fetch(self, objective_id: int, reward_id: int) -> RewardDB:
         data = await self.db.fetchrow("""
             SELECT * FROM quests_v3.reward
             WHERE reward_id = $1
-        """, reward_id)
+            AND objective_id = $2
+        """, reward_id, objective_id)
 
         if not data:
             raise NotFound("Reward")
@@ -51,7 +52,7 @@ class RewardRepository:
         return RewardDB.model_validate(dict(data))
 
     async def update(self, objective_id: int, reward_id: int, model: RewardUpdate, conn: PoolConnectionProxy) -> RewardDB:
-        reward = await self.fetch(reward_id)
+        reward = await self.fetch(objective_id, reward_id)
 
         updated = reward.model_validate(
             {**reward.model_dump(), **model.model_dump(exclude_none=True)}
