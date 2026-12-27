@@ -230,6 +230,13 @@ async def create_quest(
 
 ## Testing
 
+- Every change in behaviour comes with tests, in the same pull request.
+- Every bug gets a test that fails first, and then the fix.
+- When nobody has said what should happen, ask Pavel. Don't guess, and don't copy what the code does now.
+- What was agreed on for quests is in `tests/routes/quests/RULES.md`.
+
+Follow `.agents/skills/write-tests/SKILL.md` for every test you write. It has the list of cases to go through.
+
 Tests live in `tests/`. Run them from the project folder with:
 ```bash
 uv run test
@@ -250,7 +257,7 @@ Tests of routes use the `guild` fixture, which is a new guild with its own token
 
 A test that finds a bug you aren't fixing now gets its own issue and a mark from `tests/helpers/known_bugs.py`. The run stays green, and fails once the bug is fixed until the mark is removed.
 
-GitHub Actions runs all tests, including the database ones, on every pull request (`.github/workflows/tests.yml`).
+GitHub Actions runs all tests, including the database ones, on every pull request (`.github/workflows/tests.yml`). It fails when they run less than 90% of the code. `uv run test --cov --cov-report=term-missing:skip-covered` shows which lines are missing.
 
 The `test` and `reset-db` commands come from the `tools/` package, which is only installed in development.
 
