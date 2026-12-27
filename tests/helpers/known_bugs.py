@@ -33,3 +33,6 @@ OTHER_GUILDS_PROGRESS = known_bug(145, "Quest progress isn't limited to the toke
 OTHER_GUILDS_INTERACTIONS = known_bug(179, "Interactions of every guild are returned")
 OTHER_GUILDS_USERS = known_bug(205, "Users of another guild are accepted")
 UNKNOWN_IDS = known_bug(205, "An unknown user or guild gives a 500")
+
+# Agreed on, but not built yet
+CANT_REMOVE = known_bug(197, "Objectives and rewards can't be removed from a quest")
