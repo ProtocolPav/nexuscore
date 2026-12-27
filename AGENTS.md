@@ -238,6 +238,10 @@ Anything after it goes to pytest, e.g. `uv run test tests/test_project.py -k nam
 
 Tests in files ending in `_db.py` need Postgres, and are skipped until you set it up. Copy `tests.env.example` to `tests.env` and fill in the password. Environment variables win over the file. Every run creates and migrates a new database and deletes it afterwards, so never keep anything in it. A second run at the same time waits for the first. The tests refuse any database whose name doesn't end in `_test`, or that isn't on this computer. A new database test file needs `pytestmark = pytest.mark.usefixtures("test_database")`.
 
+Tests of routes use the `guild` fixture, which is a new guild with its own token and one user, so tests don't see each other's data. Send requests with `guild.get(...)`, `guild.post(...)` and so on, and check the answer with `ok(response)` or `refused(response, 404, "quest")` from `tests/api.py`. Quests, daily templates and activity are made with the helpers in `tests/quests.py`, `tests/dailies.py` and `tests/activity.py`.
+
+A test that finds a bug you aren't fixing now gets its own issue and a mark from `tests/known_bugs.py`. The run stays green, and fails once the bug is fixed until the mark is removed.
+
 GitHub Actions runs all tests, including the database ones, on every pull request (`.github/workflows/tests.yml`).
 
 The `test` and `reset-db` commands come from the `tools/` package, which is only installed in development.
