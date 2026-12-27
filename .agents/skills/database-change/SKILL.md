@@ -51,7 +51,7 @@ uv run reset-db <feature>
 uv run test
 ```
 
-The first runs every migration on an empty database and loads the fixtures. `tests/test_fixtures_db.py` does the same on every pull request.
+The first runs every migration on an empty database and loads the fixtures. `tests/dev_tools/test_fixtures.py` does the same on every pull request.
 
 When the branch is merged, delete its database with `uv run reset-db <feature> --delete`.
 
