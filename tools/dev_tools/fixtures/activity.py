@@ -191,12 +191,14 @@ def _actions(player: Player, style: Style, sessions: list[Session], names: list[
             )
 
 
-async def load(connection: asyncpg.Connection, now: datetime) -> None:
+async def load(connection: asyncpg.Connection, now: datetime) -> dict[int, list[Session]]:
+    """Returns the sessions of everyone who played, by ThornyID."""
     users = {user["thorny_id"]: user for user in await connection.fetch(
         """SELECT thorny_id, join_date::timestamp AT TIME ZONE 'UTC' AS joined, active, last_message FROM users."user" """
     )}
     connections: list[tuple[datetime, str, int, bool]] = []
     interactions: list[Interaction] = []
+    everyone: dict[int, list[Session]] = {}
 
     for index, player in enumerate(PLAYERS):
         if player.kind == "never_played":
@@ -206,7 +208,7 @@ async def load(connection: asyncpg.Connection, now: datetime) -> None:
         style = _STYLES[index % len(_STYLES)]
         # People who left stopped playing around their last message
         last = now if user["active"] else user["last_message"]
-        sessions = list(_sessions(player, style, user["joined"], last, now))
+        sessions = everyone[player.thorny_id] = list(_sessions(player, style, user["joined"], last, now))
 
         for number, session in enumerate(sessions):
             connections.append((session.start, "connect", player.thorny_id, False))
@@ -238,3 +240,4 @@ async def load(connection: asyncpg.Connection, now: datetime) -> None:
         "interactions", schema_name="events", columns=list(Interaction._fields),
         records=sorted(interactions, key=lambda interaction: interaction.time),
     )
+    return everyone

@@ -1,14 +1,17 @@
 """The fixtures of `uv run reset-db`, loaded into a new database of their own."""
 import asyncio
 from collections.abc import Awaitable, Callable, Iterator
+from typing import Any
 
 import httpx
 import pytest
 from dev_tools import database
 from dev_tools.fixtures.activity import ONLINE
 from dev_tools.fixtures.clients import CLIENTS, Client
+from dev_tools.fixtures.dailies import DAYS as DAILY_DAYS, TEMPLATES
 from dev_tools.fixtures.guilds import GUILD_ID, OTHER_GUILD_ID
 from dev_tools.fixtures.players import PAVEL_DISCORD_ID, PAVEL_THORNY_ID, PLAYERS
+from dev_tools.fixtures.quests import QUESTS
 from dev_tools.reset import build
 from fastapi import FastAPI
 
@@ -118,6 +121,33 @@ def test_there_is_a_year_of_activity():
             )
             assert response.status_code == 200, response.text
             assert response.json()
+
+    _with_api(test)
+
+
+def test_there_are_quests_of_every_kind():
+    async def test(api: httpx.AsyncClient) -> None:
+        headers = await _sign_in(api, _client("Master Client"), GUILD_ID)
+
+        async def get(path: str, **params: str | int | bool) -> Any:
+            response = await api.get(f"/guilds/me/quests{path}", params=params, headers=headers)
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        quests = await get("", exclude_quest_types="daily")
+        assert {quest["title"] for quest in quests} == {quest.title for quest in QUESTS if quest.guild_id == GUILD_ID}
+        for filters in ("active", "future", "past"):
+            assert await get("", exclude_quest_types="daily", **{filters: True})
+        for quest in quests:
+            await get(f"/{quest['quest_id']}/statistics")
+
+        assert len(await get("", quest_types="daily")) == DAILY_DAYS
+        assert len(await get("/daily/templates")) == len(TEMPLATES)
+
+        # Pavel has done a bit of everything, and is in the middle of a quest
+        progress = await get(f"/progress/user/{PAVEL_THORNY_ID}")
+        assert {quest["status"] for quest in progress} == {"active", "completed", "failed", "abandoned"}
+        assert (await get(f"/progress/user/{PAVEL_THORNY_ID}/active"))["start_time"]
 
     _with_api(test)
 

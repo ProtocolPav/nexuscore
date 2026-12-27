@@ -7,7 +7,7 @@ from datetime import datetime
 
 import asyncpg
 
-from dev_tools.fixtures import activity, clients, dailies, guilds, players, quests
+from dev_tools.fixtures import activity, clients, dailies, guilds, players, quest_progress, quests
 
 
 async def load(connection: asyncpg.Connection, now: datetime) -> None:
@@ -15,6 +15,6 @@ async def load(connection: asyncpg.Connection, now: datetime) -> None:
     await guilds.load(connection)
     await clients.load(connection)
     await players.load(connection, now)
-    await activity.load(connection, now)
-    await quests.load(connection, now)
-    await dailies.load(connection, now)
+    sessions = await activity.load(connection, now)
+    everything = await quests.load(connection, now) + await dailies.load(connection, now)
+    await quest_progress.load(connection, everything, sessions, now)
