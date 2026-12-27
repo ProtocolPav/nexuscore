@@ -4,7 +4,7 @@ from collections.abc import Iterator
 import pytest
 
 from src.dependencies.r2_client import get_r2_client
-from tests.api import Guild, ok, refused, running_api
+from tests.helpers.api import Guild, ok, refused, running_api
 
 pytestmark = pytest.mark.usefixtures("test_database")
 

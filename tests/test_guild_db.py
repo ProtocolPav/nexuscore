@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from src.models.auth import Scope
-from tests.activity import interact, session
-from tests.api import Guild, ok, refused, token
-from tests.known_bugs import (
+from tests.helpers.activity import interact, session
+from tests.helpers.api import Guild, ok, refused, token
+from tests.helpers.known_bugs import (
     FAR_AWAY_COORDINATES,
     OTHER_GUILDS_INTERACTIONS,
     OTHER_GUILDS_USERS,
@@ -16,7 +16,7 @@ from tests.known_bugs import (
     WRONG_INPUT,
     XP_MULTIPLIER,
 )
-from tests.quests import accept, finish, new_quest
+from tests.helpers.quests import accept, finish, new_quest
 
 pytestmark = pytest.mark.usefixtures("test_database")
 

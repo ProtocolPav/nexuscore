@@ -1,6 +1,6 @@
 """Daily templates for the tests."""
-from tests.api import Guild, ok
-from tests.quests import QUESTS, kill
+from tests.helpers.api import Guild, ok
+from tests.helpers.quests import QUESTS, kill
 
 DAILY = f"{QUESTS}/daily"
 TEMPLATES = f"{DAILY}/templates"

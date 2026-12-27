@@ -3,9 +3,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from tests.activity import interact, session
-from tests.api import Guild, ok, refused
-from tests.known_bugs import CANT_CLEAR_FIELDS, EMPTY_TOTALS_ARE_404, FAR_AWAY_COORDINATES
+from tests.helpers.activity import interact, session
+from tests.helpers.api import Guild, ok, refused
+from tests.helpers.known_bugs import CANT_CLEAR_FIELDS, EMPTY_TOTALS_ARE_404, FAR_AWAY_COORDINATES
 
 pytestmark = pytest.mark.usefixtures("test_database")
 

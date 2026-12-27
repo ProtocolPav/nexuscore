@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from src.services.quest import _build_histogram
-from tests.api import Guild, ok, refused
-from tests.known_bugs import NOT_REACHED_COUNTS_AS_FAILED
-from tests.quests import QUESTS, accept, item, kill, mine, new_quest, nugs, objective, save
+from tests.helpers.api import Guild, ok, refused
+from tests.helpers.known_bugs import NOT_REACHED_COUNTS_AS_FAILED
+from tests.helpers.quests import QUESTS, accept, item, kill, mine, new_quest, nugs, objective, save
 
 pytestmark = pytest.mark.usefixtures("test_database")
 

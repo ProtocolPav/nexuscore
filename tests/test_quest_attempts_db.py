@@ -4,9 +4,9 @@ import pytest
 from src.dependencies.database import db
 from src.dependencies.services import build_quest_progress_service
 from src.models.auth import Scope
-from tests.api import Guild, ok, refused, token
-from tests.known_bugs import IMPOSSIBLE_PROGRESS, OTHER_GUILDS_PROGRESS, OTHER_GUILDS_USERS, UNKNOWN_IDS
-from tests.quests import (
+from tests.helpers.api import Guild, ok, refused, token
+from tests.helpers.known_bugs import IMPOSSIBLE_PROGRESS, OTHER_GUILDS_PROGRESS, OTHER_GUILDS_USERS, UNKNOWN_IDS
+from tests.helpers.quests import (
     PROGRESS,
     accept,
     active,

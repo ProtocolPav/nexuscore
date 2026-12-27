@@ -9,9 +9,9 @@ from src.dependencies.services import build_rollback_service
 from src.settings import settings
 from src.utils.rollback import cutoff_for
 from src.utils.rollback_queue import rollback_queue
-from tests.activity import interact, session
-from tests.api import Guild, ok, refused
-from tests.quests import accept, finish, new_quest
+from tests.helpers.activity import interact, session
+from tests.helpers.api import Guild, ok, refused
+from tests.helpers.quests import accept, finish, new_quest
 
 pytestmark = pytest.mark.usefixtures("test_database")
 

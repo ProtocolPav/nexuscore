@@ -1,8 +1,8 @@
 """Wiki pages: writing, reading, editing and finding them."""
 import pytest
 
-from tests.api import Guild, ok, refused
-from tests.known_bugs import CANT_CLEAR_FIELDS, OTHER_GUILDS_USERS, STALE_UPDATED_AT, UNKNOWN_IDS, WRONG_INPUT
+from tests.helpers.api import Guild, ok, refused
+from tests.helpers.known_bugs import CANT_CLEAR_FIELDS, OTHER_GUILDS_USERS, STALE_UPDATED_AT, UNKNOWN_IDS, WRONG_INPUT
 
 pytestmark = pytest.mark.usefixtures("test_database")
 

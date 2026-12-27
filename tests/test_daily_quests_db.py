@@ -7,16 +7,16 @@ import pytest
 from src.dependencies.database import db
 from src.dependencies.services import build_daily_quest_service, build_quest_progress_service
 from src.settings import settings
-from tests.api import Guild, ok, refused
-from tests.dailies import DAILY, TEMPLATES, new_template, one_of, template_body
-from tests.known_bugs import (
+from tests.helpers.api import Guild, ok, refused
+from tests.helpers.dailies import DAILY, TEMPLATES, new_template, one_of, template_body
+from tests.helpers.known_bugs import (
     DAILY_ACCEPTED_TWICE,
     DAILY_PLACEHOLDERS,
     OTHER_GUILDS_USERS,
     REPLACED_DAILY_IS_LISTED,
     UNKNOWN_IDS,
 )
-from tests.quests import (
+from tests.helpers.quests import (
     PROGRESS,
     QUESTS,
     accept,

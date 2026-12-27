@@ -9,8 +9,8 @@ from pydantic import ValidationError
 from src.models.quests.daily import DailyTemplateDB, DailyTemplateIn, RandomCount
 from src.services.daily_quest import DailyQuestService
 from src.utils.daily_generator import daily_window, generate_daily_quest
-from tests.dailies import between, one_of, template_body
-from tests.quests import kill, mine, script_event, visit
+from tests.helpers.dailies import between, one_of, template_body
+from tests.helpers.quests import kill, mine, script_event, visit
 
 DAY = date(2026, 3, 10)
 ROLLS = 200

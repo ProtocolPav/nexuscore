@@ -4,9 +4,9 @@ from datetime import datetime
 import pytest
 
 from src.models.auth import Scope
-from tests.api import Guild, ok, refused, token
-from tests.known_bugs import BAD_QUESTS, CANT_CLEAR_FIELDS, OTHER_GUILDS_USERS, UNKNOWN_IDS, WRONG_INPUT
-from tests.quests import (
+from tests.helpers.api import Guild, ok, refused, token
+from tests.helpers.known_bugs import BAD_QUESTS, CANT_CLEAR_FIELDS, OTHER_GUILDS_USERS, UNKNOWN_IDS, WRONG_INPUT
+from tests.helpers.quests import (
     QUESTS,
     edit,
     from_now,

@@ -8,7 +8,7 @@ import pytest
 from dotenv import load_dotenv
 
 if TYPE_CHECKING:
-    from tests.api import Api, Guild
+    from tests.helpers.api import Api, Guild
 
 # Environment variables win over the file
 load_dotenv(Path(__file__).parent.parent / "tests.env", override=False)
@@ -44,14 +44,14 @@ def test_database() -> Iterator[None]:
     if not HAS_DATABASE:
         pytest.skip("No test database set up, copy tests.env.example to tests.env")
 
-    from tests.database import new_database
+    from tests.helpers.database import new_database
     with new_database():
         yield
 
 
 @pytest.fixture(scope="module")
 def api(test_database: None) -> Iterator["Api"]:
-    from tests.api import running_api
+    from tests.helpers.api import running_api
     with running_api() as running:
         yield running
 

@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta
 from typing import Optional
 
-from tests.api import Guild
+from tests.helpers.api import Guild
 
 
 def session(guild: Guild, thorny_id: int, start: datetime, seconds: Optional[float] = None) -> None:

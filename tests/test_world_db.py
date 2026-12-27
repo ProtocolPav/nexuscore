@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from src.settings import settings
-from tests.api import Guild, ok, refused
+from tests.helpers.api import Guild, ok, refused
 
 pytestmark = pytest.mark.usefixtures("test_database")
 

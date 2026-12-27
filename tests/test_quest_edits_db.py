@@ -6,9 +6,9 @@ everyone still on the quest. Finished attempts stay as they were.
 """
 import pytest
 
-from tests.api import Guild, ok
-from tests.known_bugs import EDITS_MISS_PLAYERS
-from tests.quests import (
+from tests.helpers.api import Guild, ok
+from tests.helpers.known_bugs import EDITS_MISS_PLAYERS
+from tests.helpers.quests import (
     accept,
     active,
     all_progress,

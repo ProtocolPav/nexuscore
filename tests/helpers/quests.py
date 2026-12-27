@@ -4,7 +4,7 @@ from typing import Any, Optional
 
 import httpx
 
-from tests.api import Guild, ok
+from tests.helpers.api import Guild, ok
 
 QUESTS = "/guilds/me/quests"
 PROGRESS = f"{QUESTS}/progress"
