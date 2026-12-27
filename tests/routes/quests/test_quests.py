@@ -89,7 +89,7 @@ def test_every_target_type_keeps_its_details(guild: Guild, target: dict, expecte
         {"coordinates": [1, 2, 3], "waypoint_type": "star", "dimension": "minecraft:nether"},
         {"coordinates": [4, 5, 6], "waypoint_type": "question", "dimension": "minecraft:overworld"},
     ]}},
-], ids=lambda value: "-".join(value) if isinstance(value, dict) else None)
+], ids=["mainhand", "location", "timer that fails", "timer that skips", "maximum deaths", "natural block", "waypoints"])
 def test_every_customization_is_kept(guild: Guild, customizations: dict):
     quest = new_quest(guild, objective(mine(), customizations=customizations))
     saved = quest["objectives"][0]["customizations"]

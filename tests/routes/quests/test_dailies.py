@@ -115,7 +115,8 @@ def test_the_creator_of_a_template_must_be_in_the_guild(guild: Guild, other_guil
 
 
 def test_templates_can_be_filtered(guild: Guild):
-    on, off = new_template(guild, name="On"), new_template(guild, name="Off", enabled=False)
+    new_template(guild, name="On")
+    new_template(guild, name="Off", enabled=False)
     assert [t["name"] for t in ok(guild.get(TEMPLATES))] == ["On", "Off"]
     assert [t["name"] for t in ok(guild.get(TEMPLATES, enabled=True))] == ["On"]
     assert [t["name"] for t in ok(guild.get(TEMPLATES, enabled=False))] == ["Off"]

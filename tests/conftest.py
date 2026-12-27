@@ -6,6 +6,9 @@ from pathlib import Path
 import pytest
 from dotenv import load_dotenv
 
+# Failed checks in the helpers show the values they compared, like those in the tests
+pytest.register_assert_rewrite("tests.helpers")
+
 # Environment variables win over the file
 load_dotenv(Path(__file__).parent.parent / "tests.env", override=False)
 
