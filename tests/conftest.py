@@ -1,4 +1,5 @@
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -26,10 +27,11 @@ def pytest_configure() -> None:
 
 
 @pytest.fixture(scope="session")
-def test_database() -> None:
-    """Creates and migrates the test database. Skips the test when none is set up."""
+def test_database() -> Iterator[None]:
+    """A new, migrated test database for this run. Skips the test when none is set up."""
     if not HAS_DATABASE:
         pytest.skip("No test database set up, copy tests.env.example to tests.env")
 
-    from tests.database import prepare_database
-    prepare_database()
+    from tests.database import new_database
+    with new_database():
+        yield
