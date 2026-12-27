@@ -10,6 +10,7 @@ from src.settings import settings
 from tests.helpers.api import Guild, ok, refused
 from tests.helpers.dailies import DAILY, TEMPLATES, new_template, one_of, template_body
 from tests.helpers.known_bugs import (
+    BAD_QUESTS,
     DAILY_ACCEPTED_TWICE,
     DAILY_PLACEHOLDERS,
     OTHER_GUILDS_USERS,
@@ -173,6 +174,14 @@ def test_a_saved_template_can_always_make_a_quest(guild: Guild, text: str):
         refused(response, 422)
 
 
+@BAD_QUESTS
+@pytest.mark.parametrize("title", ["a" * 81, "{targets} " * 8], ids=["as it is", "once the targets are filled in"])
+def test_a_dailys_title_is_never_too_long(guild: Guild, title: str):
+    """Refusing the template and shortening the title are both fine."""
+    response = guild.post(TEMPLATES, template_body(guild.owner, title=title, targets=[kill("zombie_villager", one_of(5))]))
+    assert response.status_code == 422 or len(generate(guild)["title"]) <= 80
+
+
 @DAILY_PLACEHOLDERS
 def test_a_broken_template_doesnt_stop_the_background_loop(guild: Guild, other_guild: Guild):
     new_template(guild, title="{")
@@ -294,6 +303,17 @@ def test_rolling_again_replaces_todays_daily(guild: Guild, player: int):
     )
     assert accept_daily(guild, player)["quest_id"] == new["quest_id"]
     assert all_progress(guild, other) == [done]
+
+
+def test_a_finished_daily_can_be_followed_by_a_new_one(guild: Guild, player: int):
+    """An admin who rolls again gives everyone who was done a second one. That is fine, it should be rare."""
+    new_template(guild)
+    generate(guild)
+    done = finish(guild, accept_daily(guild, player))
+    new = generate(guild, force=True)
+    second = accept_daily(guild, player)
+    assert (second["quest_id"], second["status"]) == (new["quest_id"], "active")
+    assert done in all_progress(guild, player)
 
 
 def test_rolling_again_uses_another_template(guild: Guild):

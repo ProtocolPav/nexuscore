@@ -9,6 +9,7 @@ from tests.helpers.known_bugs import BAD_QUESTS, CANT_CLEAR_FIELDS, OTHER_GUILDS
 from tests.helpers.quests import (
     QUESTS,
     edit,
+    ended_quest,
     from_now,
     item,
     kill,
@@ -126,6 +127,9 @@ def test_objectives_come_back_in_order(guild: Guild):
     pytest.param({"objectives": [objective(order=0), objective(order=0)]}, marks=BAD_QUESTS, id="same position twice"),
     pytest.param({"title": ""}, marks=BAD_QUESTS, id="empty title"),
     pytest.param({"title": "   "}, marks=BAD_QUESTS, id="title of only spaces"),
+    pytest.param({"title": "a" * 81}, marks=BAD_QUESTS, id="title of 81 characters"),
+    pytest.param({"start_time": from_now(days=-9), "end_time": from_now(days=-5)}, marks=BAD_QUESTS,
+                 id="over already"),
     pytest.param({"quest_type": "daily"}, id="daily quests can't be made by hand"),
     pytest.param({"quest_type": "epic"}, id="unknown quest type"),
     pytest.param({"start_time": "tomorrow"}, id="start isn't a time"),
@@ -156,6 +160,12 @@ def test_a_bad_quest_is_refused(guild: Guild, fields: dict):
     pytest.param({"rewards": [{**item(), "count": None}]}, id="item without a count"),
     pytest.param({"rewards": [item(item_metadata=[{"metadata_type": "glow"}])]}, id="unknown item metadata"),
     pytest.param({"customizations": {"timer": {"fail": True}}}, id="timer without a time"),
+    pytest.param({"customizations": {"timer": {"seconds": 0, "fail": True}}}, marks=BAD_QUESTS, id="timer of 0"),
+    pytest.param({"customizations": {"timer": {"seconds": -5, "fail": True}}}, marks=BAD_QUESTS, id="timer below 0"),
+    pytest.param({"customizations": {"maximum_deaths": {"deaths": 0, "fail": True}}}, marks=BAD_QUESTS,
+                 id="0 deaths allowed"),
+    pytest.param({"customizations": {"maximum_deaths": {"deaths": -1, "fail": True}}}, marks=BAD_QUESTS,
+                 id="-1 deaths allowed"),
 ])
 def test_a_bad_objective_is_refused(guild: Guild, bad: dict):
     refused(guild.post(QUESTS, quest_body(guild, {**objective(), **bad})), 422)
@@ -240,6 +250,19 @@ def test_the_creator_and_dates_can_be_edited(guild: Guild):
     assert datetime.fromisoformat(edited["end_time"]) == datetime.fromisoformat(stop)
 
 
+def test_a_quest_can_be_ended_early(guild: Guild):
+    """A new quest can't be over already, but an edit may put its end in the past."""
+    quest = new_quest(guild)
+    ok(edit(guild, quest, end_time=from_now(minutes=-1)))
+    assert names(guild, active=True) == []
+    assert names(guild, past=True) == [quest["title"]]
+
+
+def test_a_title_can_have_80_characters(guild: Guild):
+    quest = new_quest(guild, title="a" * 80)
+    assert ok(edit(guild, quest, title="b" * 80))["title"] == "b" * 80
+
+
 def test_put_works_the_same_as_patch(guild: Guild):
     quest = new_quest(guild)
     edited = ok(guild.request("PUT", f"{QUESTS}/{quest['quest_id']}", json={"title": "Changed"}))
@@ -311,6 +334,7 @@ def test_a_reward_can_change_from_nugs_to_an_item(guild: Guild):
     pytest.param({"end_time": from_now(days=-10)}, id="ends before it starts"),
     pytest.param({"start_time": from_now(days=30)}, id="starts after it ends"),
     pytest.param({"title": ""}, id="empty title"),
+    pytest.param({"title": "a" * 81}, id="title of 81 characters"),
     pytest.param({"objectives": None}, id="objectives are null"),
     pytest.param({"objectives": [{"description": "Only a description"}]}, id="half-filled new objective"),
     pytest.param({"objectives": [objective(order=0)]}, id="new objective in a position that is taken"),
@@ -329,6 +353,8 @@ def test_a_bad_edit_of_a_quest_is_refused(guild: Guild, fields: dict):
     pytest.param({"targets": [mine()]}, id="targets of another type than the objective"),
     pytest.param({"objective_type": "mine"}, id="another type than its targets"),
     pytest.param({"logic": "or"}, id="any of these without a total"),
+    pytest.param({"customizations": {"timer": {"seconds": 0, "fail": True}}}, id="timer of 0"),
+    pytest.param({"customizations": {"maximum_deaths": {"deaths": 0, "fail": True}}}, id="0 deaths allowed"),
     pytest.param({"rewards": [nugs(-50)]}, id="new reward with negative nugs"),
     pytest.param({"rewards": [item(count=0)]}, id="new reward of 0 items"),
     pytest.param({"rewards": [{"display_name": "Nothing"}]}, id="new reward without nugs or an item"),
@@ -363,7 +389,8 @@ def test_an_edit_cant_set_an_unknown_creator(guild: Guild):
 def quests(guild: Guild) -> dict[str, int]:
     """One quest for every time, by name."""
     second = guild.new_player()
-    return {name: new_quest(guild, title=name, **fields)["quest_id"] for name, fields in {
+    return {name: (ended_quest if name == "past" else new_quest)(guild, title=name, **fields)["quest_id"]
+            for name, fields in {
         "past": {"start_time": from_now(days=-20), "end_time": from_now(days=-10), "quest_type": "story"},
         "running": {"start_time": from_now(days=-5), "end_time": from_now(days=5), "quest_type": "side"},
         "long": {"start_time": from_now(days=-30), "end_time": from_now(days=60), "quest_type": "story",
@@ -431,6 +458,6 @@ def test_a_page_below_1_is_refused(guild: Guild, page: dict):
 
 def test_a_quest_is_active_until_the_moment_it_ends(guild: Guild):
     new_quest(guild, title="ending", start_time=from_now(days=-1), end_time=from_now(seconds=30))
-    new_quest(guild, title="ended", start_time=from_now(days=-1), end_time=from_now(seconds=-1))
+    ended_quest(guild, title="ended", start_time=from_now(days=-1), end_time=from_now(seconds=-1))
     assert names(guild, active=True) == ["ending"]
     assert names(guild, past=True) == ["ended"]
