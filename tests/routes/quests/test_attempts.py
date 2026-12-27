@@ -12,13 +12,16 @@ from tests.helpers.quests import (
     active,
     all_progress,
     counted,
+    edit,
     end,
+    ended_quest,
     finish,
     from_now,
     kill,
     mine,
     new_quest,
     objective,
+    reached,
     save,
     script_event,
     start,
@@ -86,12 +89,12 @@ def test_deaths_are_only_counted_when_the_objective_limits_them(guild: Guild, pl
     ]
 
 
-@pytest.mark.parametrize("dates", [
-    {"start_time": from_now(hours=1)},
-    {"start_time": from_now(days=-5), "end_time": from_now(hours=-1)},
+@pytest.mark.parametrize("make_quest", [
+    lambda guild: new_quest(guild, start_time=from_now(hours=1)),
+    lambda guild: ended_quest(guild, start_time=from_now(days=-5), end_time=from_now(hours=-1)),
 ], ids=["not started yet", "already over"])
-def test_a_quest_can_only_be_accepted_while_it_runs(guild: Guild, player: int, dates: dict):
-    quest = new_quest(guild, **dates)
+def test_a_quest_can_only_be_accepted_while_it_runs(guild: Guild, player: int, make_quest):
+    quest = make_quest(guild)
     refused(guild.post(PROGRESS, {"thorny_id": player, "quest_id": quest["quest_id"]}), 400)
     assert all_progress(guild, player) == []
 
@@ -253,8 +256,8 @@ def test_a_skipped_objective_can_be_failed_in_a_completed_quest(guild: Guild, pl
     ok(save(guild, progress,
             {"objective_id": first["objective_id"], "status": "failed", "end_time": from_now()},
             {"objective_id": second["objective_id"], "status": "active", "start_time": from_now()}))
-    done = ok(save(guild, progress, {"objective_id": second["objective_id"], "status": "completed",
-                                     "end_time": from_now()}, status="completed", end_time=from_now()))
+    done = ok(save(guild, progress, {**counted(progress, 2, index=1), "status": "completed", "end_time": from_now()},
+                   status="completed", end_time=from_now()))
     assert (done["status"], statuses(done)) == ("completed", ["failed", "completed"])
 
 
@@ -323,8 +326,8 @@ def test_an_impossible_objective_is_refused(guild: Guild, player: int, changes: 
 def test_a_quest_cant_be_completed_with_open_objectives(guild: Guild, player: int, quest: dict, first: str, second: str):
     progress = accept(guild, player, quest)
     objectives = [
-        {"objective_id": o["objective_id"], "status": status}
-        for o, status in zip(progress["objectives"], (first, second))
+        {**(count if status == "completed" else {"objective_id": count["objective_id"]}), "status": status}
+        for count, status in zip(reached(guild, progress), (first, second))
     ]
     response = save(guild, progress, *objectives, status="completed", end_time=from_now())
     assert response.status_code in (400, 422), f"{response.status_code}: {response.text}"
@@ -360,13 +363,132 @@ def test_unknown_progress_is_not_found(guild: Guild, player: int):
     refused(save(guild, {"progress_id": 2_000_000_000}), 404, "quest progress")
 
 
+# ---------- Reaching the number an objective asks for ----------
+
+def count(guild: Guild, progress: dict, index: int = 0) -> list[int]:
+    return [target["count"] for target in current(guild, progress)["objectives"][index]["target_progress"]]
+
+
+def completed(progress: dict, *counts: int) -> dict:
+    """The first objective, completed with this many of each target."""
+    return {**counted(progress, *counts), "status": "completed", "end_time": from_now()}
+
+
+@IMPOSSIBLE_PROGRESS
+def test_more_than_needed_is_saved_as_what_is_needed(guild: Guild, player: int, quest: dict):
+    """Without an error, because the game sends a refused save again and again."""
+    progress = start(guild, accept(guild, player, quest))
+    ok(save(guild, progress, counted(progress, 25)))
+    assert count(guild, progress) == [3]
+
+
+def test_any_of_these_counts_past_the_number_of_one_target(guild: Guild, player: int):
+    """10 zombies or husks in any mix, so 7 zombies is fine although the zombie target itself says 1."""
+    mix = objective(kill("zombie", 1), kill("husk", 1), logic="or", target_count=10)
+    progress = start(guild, accept(guild, player, new_quest(guild, mix, objective(order=1))))
+    ok(save(guild, progress, completed(progress, 7, 3)))
+    assert count(guild, progress) == [7, 3]
+
+
+def test_an_objective_can_be_completed_after_its_number_was_lowered(guild: Guild, player: int):
+    """The player has 8 of 10 when an admin lowers it to 5. The next kill then completes it."""
+    quest = new_quest(guild, objective(kill(count=10)), objective(order=1))
+    progress = start(guild, accept(guild, player, quest))
+    ok(save(guild, progress, counted(progress, 8)))
+    [first, _] = quest["objectives"]
+    ok(edit(guild, quest, {"objective_id": first["objective_id"], "targets": [{**first["targets"][0], "count": 5}]}))
+    assert statuses(ok(save(guild, progress, completed(progress, 9)))) == ["completed", "pending"]
+
+
+@IMPOSSIBLE_PROGRESS
+@pytest.mark.parametrize("asked,counts", [
+    pytest.param(objective(kill(count=10)), [3], id="3 of 10"),
+    pytest.param(objective(kill("zombie", 2), kill("husk", 2)), [2, 0], id="one of two targets"),
+    pytest.param(objective(kill("zombie", 1), kill("husk", 1), logic="or", target_count=10), [6, 3],
+                 id="9 of any 10"),
+    pytest.param(objective(kill("zombie", 2), kill("husk", 2), logic="sequential"), [2, 1],
+                 id="halfway through the last of a sequence"),
+])
+def test_an_objective_cant_be_completed_too_early(guild: Guild, player: int, asked: dict, counts: list[int]):
+    progress = start(guild, accept(guild, player, new_quest(guild, asked, objective(order=1))))
+    response = save(guild, progress, completed(progress, *counts))
+    assert response.status_code in (400, 409, 422), f"{response.status_code}: {response.text}"
+    assert current(guild, progress) == progress
+
+
+@IMPOSSIBLE_PROGRESS
+@pytest.mark.parametrize("at_once", [True, False], ids=["in one save", "one after the other"])
+def test_two_objectives_cant_be_active(guild: Guild, player: int, quest: dict, at_once: bool):
+    progress = accept(guild, player, quest)
+    first, second = [
+        {"objective_id": o["objective_id"], "status": "active", "start_time": from_now()} for o in progress["objectives"]
+    ]
+    if not at_once:
+        progress = ok(save(guild, progress, first))
+    response = save(guild, progress, *([first, second] if at_once else [second]))
+    assert response.status_code in (400, 409, 422), f"{response.status_code}: {response.text}"
+    assert current(guild, progress) == progress
+
+
+# ---------- Corrections. The site marks what an admin changes, and only that can take progress away ----------
+
+def correct(guild: Guild, progress: dict, *objectives: dict, **fields):
+    """What the site sends when an admin edits a player's progress."""
+    return guild.patch(f"{PROGRESS}/{progress['progress_id']}",
+                       {"objectives": list(objectives), "correction": True, **fields})
+
+
+@IMPOSSIBLE_PROGRESS
+def test_the_game_cant_lower_a_count(guild: Guild, player: int, quest: dict):
+    progress = start(guild, accept(guild, player, quest))
+    ok(save(guild, progress, counted(progress, 2)))
+    response = save(guild, progress, counted(progress, 1))
+    assert response.status_code in (400, 409, 422), f"{response.status_code}: {response.text}"
+    assert count(guild, progress) == [2]
+
+
+def test_the_same_count_can_be_saved_again(guild: Guild, player: int, quest: dict):
+    progress = start(guild, accept(guild, player, quest))
+    for _ in range(2):
+        ok(save(guild, progress, counted(progress, 2)))
+    assert count(guild, progress) == [2]
+
+
+def test_an_admin_can_lower_a_count(guild: Guild, player: int, quest: dict):
+    progress = start(guild, accept(guild, player, quest))
+    ok(save(guild, progress, counted(progress, 2)))
+    ok(correct(guild, progress, counted(progress, 1)))
+    assert count(guild, progress) == [1]
+    # The game continues from there
+    ok(save(guild, progress, counted(progress, 2)))
+    assert count(guild, progress) == [2]
+
+
+def test_an_admin_can_put_a_player_back_an_objective(guild: Guild, player: int, quest: dict):
+    progress = start(guild, accept(guild, player, quest))
+    second = {"objective_id": progress["objectives"][1]["objective_id"]}
+    ok(save(guild, progress, completed(progress, 3), {**second, "status": "active", "start_time": from_now()}))
+    ok(correct(guild, progress, {**counted(progress, 0), "status": "active"}, {**second, "status": "pending"}))
+    assert statuses(current(guild, progress)) == ["active", "pending"]
+    assert count(guild, progress) == [0]
+
+
+@IMPOSSIBLE_PROGRESS
+def test_a_correction_cant_be_impossible_either(guild: Guild, player: int, quest: dict):
+    progress = start(guild, accept(guild, player, quest))
+    second = {"objective_id": progress["objectives"][1]["objective_id"], "status": "active", "start_time": from_now()}
+    for response in (correct(guild, progress, second), correct(guild, progress, counted(progress, -1))):
+        assert response.status_code in (400, 409, 422), f"{response.status_code}: {response.text}"
+    assert current(guild, progress) == progress
+
+
 # ---------- Dropping ----------
 
 def test_dropping_a_quest_keeps_what_was_done(guild: Guild, player: int):
     quest = new_quest(guild, objective(), objective(order=1), objective(order=2))
     progress = accept(guild, player, quest)
     ok(save(guild, progress,
-            {"objective_id": progress["objectives"][0]["objective_id"], "status": "completed",
+            {**reached(guild, progress)[0], "status": "completed",
              "start_time": from_now(minutes=-2), "end_time": from_now(minutes=-1)},
             {"objective_id": progress["objectives"][1]["objective_id"], "status": "active", "start_time": from_now()}))
 
@@ -422,6 +544,28 @@ def test_the_game_is_told_when_a_quest_ran_out_of_time(guild: Guild, player: int
     end(guild, quest)
     run_out_of_time(guild)
     assert refused(save(guild, progress, counted(progress, 3)), 409)["status"] == "abandoned"
+
+
+def test_a_quest_can_be_finished_just_after_it_ends(guild: Guild, player: int, quest: dict):
+    """Until the background loop runs, which is every minute."""
+    progress = start(guild, accept(guild, player, quest))
+    end(guild, quest)
+    assert finish(guild, progress)["status"] == "completed"
+    assert run_out_of_time(guild) == 0
+    assert current(guild, progress)["status"] == "completed"
+
+
+def test_extending_an_ended_quest_brings_nobody_back(guild: Guild, player: int, quest: dict):
+    """Thorny only offers quests a player never accepted, so whoever was on it can't take it again."""
+    progress = start(guild, accept(guild, player, quest))
+    end(guild, quest)
+    run_out_of_time(guild)
+    abandoned = current(guild, progress)
+    ok(edit(guild, quest, end_time=from_now(days=3)))
+    assert active(guild, player) is None
+    assert all_progress(guild, player) == [abandoned]
+    # Someone new can still take it
+    accept(guild, guild.new_player(), quest)
 
 
 # ---------- Guilds ----------
