@@ -26,8 +26,6 @@ from tests.helpers.quests import (
     visit,
 )
 
-pytestmark = pytest.mark.usefixtures("test_database")
-
 FINISHED = ["completed", "failed", "abandoned"]
 
 

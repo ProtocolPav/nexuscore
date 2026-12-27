@@ -18,8 +18,6 @@ from tests.helpers.known_bugs import (
 )
 from tests.helpers.quests import accept, finish, new_quest
 
-pytestmark = pytest.mark.usefixtures("test_database")
-
 GUILD = "/guilds/me"
 NOW = datetime.now(timezone.utc)
 

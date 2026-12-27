@@ -6,8 +6,6 @@ import pytest
 from tests.helpers.api import Guild, ok, refused
 from tests.helpers.known_bugs import EMPTY_TOTALS_ARE_404, OTHER_GUILDS_USERS, UNKNOWN_IDS, WRONG_INPUT
 
-pytestmark = pytest.mark.usefixtures("test_database")
-
 PROJECTS = "/guilds/me/projects"
 WIKI = "/guilds/me/wiki"
 

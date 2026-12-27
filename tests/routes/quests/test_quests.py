@@ -21,8 +21,6 @@ from tests.helpers.quests import (
     visit,
 )
 
-pytestmark = pytest.mark.usefixtures("test_database")
-
 
 def saved_quests(guild: Guild) -> int:
     return len(guild.api.sql("SELECT 1 FROM quests_v3.quest WHERE guild_id = $1", guild.guild_id))

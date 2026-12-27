@@ -31,8 +31,6 @@ from tests.helpers.quests import (
     statuses,
 )
 
-pytestmark = pytest.mark.usefixtures("test_database")
-
 # What makes a template crash when a quest is written from it
 BROKEN_TEXTS = ["{", "}", "{0}", "{count:z}", "{targets.name}"]
 

@@ -7,8 +7,6 @@ import pytest
 from src.settings import settings
 from tests.helpers.api import Guild, ok, refused
 
-pytestmark = pytest.mark.usefixtures("test_database")
-
 WORLD = "/guilds/me/worlds"
 ITEMS = f"{WORLD}/items"
 

@@ -6,8 +6,6 @@ import pytest
 from src.dependencies.r2_client import get_r2_client
 from tests.helpers.api import Guild, ok, refused, running_api
 
-pytestmark = pytest.mark.usefixtures("test_database")
-
 
 class FakeR2Client:
     def generate_presigned_url(self, ClientMethod: str, Params: dict, ExpiresIn: int) -> str:

@@ -4,13 +4,10 @@ Rollback queries against the test database. Uses its own guild and players, remo
 import asyncio
 from datetime import date
 
-import pytest
 
 from src.dependencies.database import Database
 from src.repositories.rollback import RollbackRepository
 from src.utils.rollback import year_window
-
-pytestmark = pytest.mark.usefixtures("test_database")
 
 GUILD_ID = 987654321
 

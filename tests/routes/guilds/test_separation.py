@@ -6,15 +6,12 @@ import asyncio
 from dataclasses import dataclass
 
 import httpx
-import pytest
 from fastapi import FastAPI
 
 from src.dependencies.auth.token import create_token
 from src.dependencies.database import Database, get_db
 from src.models.auth import Scope
 from src.routes import api_router
-
-pytestmark = pytest.mark.usefixtures("test_database")
 
 GUILD_ID = 987654322
 OTHER_GUILD_ID = 987654323

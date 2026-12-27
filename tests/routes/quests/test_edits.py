@@ -26,8 +26,6 @@ from tests.helpers.quests import (
     statuses,
 )
 
-pytestmark = pytest.mark.usefixtures("test_database")
-
 
 @pytest.fixture
 def player(guild: Guild) -> int:

@@ -12,8 +12,6 @@ from src.settings import settings
 from tests.helpers.api import CLIENT_ID, Api, Guild, ok, refused, token
 from tests.helpers.known_bugs import UNKNOWN_IDS, WRONG_INPUT
 
-pytestmark = pytest.mark.usefixtures("test_database")
-
 READ, WRITE = Scope.GUILDS_READ.value, Scope.GUILDS_WRITE.value
 
 

@@ -13,8 +13,6 @@ from tests.helpers.activity import interact, session
 from tests.helpers.api import Guild, ok, refused
 from tests.helpers.quests import accept, finish, new_quest
 
-pytestmark = pytest.mark.usefixtures("test_database")
-
 YEAR = settings.ROLLBACK_DATA_UNTIL.year
 ROLLBACK = f"/guilds/me/rollback/{YEAR}"
 NEW_YEAR = datetime(YEAR, 1, 1, tzinfo=timezone.utc)

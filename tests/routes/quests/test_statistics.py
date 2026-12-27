@@ -8,8 +8,6 @@ from tests.helpers.api import Guild, ok, refused
 from tests.helpers.known_bugs import NOT_REACHED_COUNTS_AS_FAILED
 from tests.helpers.quests import QUESTS, accept, item, kill, mine, new_quest, nugs, objective, save
 
-pytestmark = pytest.mark.usefixtures("test_database")
-
 START = datetime(2026, 3, 10, 12, tzinfo=timezone.utc)
 
 
