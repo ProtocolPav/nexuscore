@@ -55,6 +55,6 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked
 
-      # Creates and migrates the database first
+      # Creates and migrates the database first. Fails when the tests run less than 90% of the code, and lists the lines they don't run
       - name: Run the tests
-        run: uv run test
+        run: uv run test --cov --cov-report=term-missing:skip-covered --cov-fail-under=90
