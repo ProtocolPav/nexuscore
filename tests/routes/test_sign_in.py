@@ -114,16 +114,26 @@ def test_an_expired_token_is_refused(api: Api):
     assert refused(api.request("GET", "/guilds/me", headers=made_token(expires_in=-1)), 401)["error"] == "token_expired"
 
 
-@pytest.mark.parametrize("headers", [
-    {}, {"Authorization": "Bearer nonsense"}, {"Authorization": "Bearer "}, {"Authorization": "Token abc"},
-    made_token(secret="another-secret-that-is-long-enough-to-use"), made_token(leave_out="exp"),
-    made_token(leave_out="scopes"), made_token(sub="me"), made_token(scopes=["everything"]),
-], ids=["no token", "nonsense", "empty", "other kind", "signed by someone else", "never expires", "no scopes",
-        "client isn't a UUID", "unknown scope"])
-def test_a_bad_token_is_refused(api: Api, headers: dict[str, str]):
+def check_not_signed_in(api: Api, headers: dict[str, str]) -> None:
     response = api.request("GET", "/guilds/me", headers=headers)
     assert refused(response, 401)["error"] == "invalid_credentials"
     assert response.headers["WWW-Authenticate"].startswith("Bearer")
+
+
+@pytest.mark.parametrize("headers", [
+    {}, {"Authorization": "Bearer nonsense"}, {"Authorization": "Bearer "}, {"Authorization": "Token abc"},
+], ids=["no token", "nonsense", "empty", "other kind"])
+def test_a_request_without_a_real_token_is_refused(api: Api, headers: dict[str, str]):
+    check_not_signed_in(api, headers)
+
+
+# The token is made in the test, because it could expire while other tests run
+@pytest.mark.parametrize("changes", [
+    {"secret": "another-secret-that-is-long-enough-to-use"}, {"leave_out": "exp"}, {"leave_out": "scopes"},
+    {"sub": "me"}, {"scopes": ["everything"]},
+], ids=["signed by someone else", "never expires", "no scopes", "client isn't a UUID", "unknown scope"])
+def test_a_bad_token_is_refused(api: Api, changes: dict):
+    check_not_signed_in(api, made_token(**changes))
 
 
 def test_an_unsigned_token_is_refused(api: Api, guild: Guild):
