@@ -1,5 +1,7 @@
 """The fixtures of `uv run reset-db`, loaded into a new database of their own."""
 import asyncio
+import json
+import re
 from collections.abc import Awaitable, Callable, Iterator
 from typing import Any
 
@@ -11,7 +13,9 @@ from dev_tools.fixtures.clients import CLIENTS, Client
 from dev_tools.fixtures.dailies import DAYS as DAILY_DAYS, TEMPLATES
 from dev_tools.fixtures.guilds import GUILD_ID, OTHER_GUILD_ID
 from dev_tools.fixtures.players import PAVEL_DISCORD_ID, PAVEL_THORNY_ID, PLAYERS
+from dev_tools.fixtures.projects import PINS, PROJECTS
 from dev_tools.fixtures.quests import QUESTS
+from dev_tools.fixtures.wiki import FOLDER
 from dev_tools.reset import build
 from fastapi import FastAPI
 
@@ -148,6 +152,35 @@ def test_there_are_quests_of_every_kind():
         progress = await get(f"/progress/user/{PAVEL_THORNY_ID}")
         assert {quest["status"] for quest in progress} == {"active", "completed", "failed", "abandoned"}
         assert (await get(f"/progress/user/{PAVEL_THORNY_ID}/active"))["start_time"]
+
+    _with_api(test)
+
+
+def test_there_are_wiki_pages_projects_and_pins():
+    async def test(api: httpx.AsyncClient) -> None:
+        headers = await _sign_in(api, _client("Master Client"), GUILD_ID)
+
+        async def get(path: str, **params: str | int | bool) -> Any:
+            response = await api.get(path, params=params, headers=headers)
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        projects = await get("/guilds/me/projects")
+        assert {project["name"] for project in projects} == {
+            project.name for project in PROJECTS if project.guild_id == GUILD_ID
+        }
+        assert {project["status"] for project in projects} == {"ongoing", "abandoned", "pending", "completed"}
+        assert len(await get("/pins")) == len(PINS)
+
+        pages = {page["slug"]: page for page in await get("/guilds/me/wiki", page_size=100)}
+        assert set(pages) == {path.stem for path in FOLDER.glob("*.md")} | {project["wiki_slug"] for project in projects}
+        assert {page["published"] for page in pages.values()} == {True, False}
+
+        # Links between the pages work
+        for slug in pages:
+            page = await get(f"/guilds/me/wiki/{slug}")
+            for linked in re.findall(r'"/wiki/([^"]+)"', json.dumps(page["content"]["data"])):
+                assert linked in pages, f"{slug} links to {linked}, which doesn't exist"
 
     _with_api(test)
 
