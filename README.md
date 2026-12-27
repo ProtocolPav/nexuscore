@@ -12,7 +12,7 @@ Environment Variables:
 
 1. Copy `tests.env.example` to `tests.env` and fill in the password of your local Postgres.
 2. Run `uv run reset-db`.
-3. Set `DATABASE_NAME` to `nexuscore_dev` where you run Nexuscore.
+3. Set `DATABASE_NAME` to `nexuscore_dev` where you run Nexuscore. In a `docker-compose.yml`, `DATABASE_NAME: ${DATABASE_NAME:-nexuscore_dev}` lets you choose another one with `DATABASE_NAME=nexuscore_dev_events docker compose up`.
 
 To work on two features at once, give one its own database with `uv run reset-db events`, which creates `nexuscore_dev_events`. Add `--delete` to only delete it.
 
@@ -24,6 +24,15 @@ Migrate a database without resetting it with `alembic upgrade heads`. Use `heads
 - **Your user:** ProtocolPav, ThornyID `7777`
 - **Guild:** `1213827104945471538`
 - **Second guild:** `100000000000000001`, to check that guilds can't see each other's data
+
+### What is in it
+Dates count back from the day of the reset, so there is always something going on.
+
+- **Players:** 40 in the main guild and 5 in the second one, from regulars to people who left or never joined
+- **Activity:** a year of sessions, and about 200,000 kills, blocks and deaths
+- **Quests:** 30 finished, running and upcoming ones, 10 daily templates and two months of daily quests, with everyone's progress. Nexuscore creates today's daily quest when it starts
+- **Wiki:** 25 pages with their edit history, and one for each project. They are Markdown files in `tools/dev_tools/fixtures/wiki_pages/`
+- **Projects and pins:** 12 projects in every status, and 20 pins in all three dimensions
 
 ### Keys
 These only work on databases made with `uv run reset-db`. They are public, so never add them to a database that others can reach.
