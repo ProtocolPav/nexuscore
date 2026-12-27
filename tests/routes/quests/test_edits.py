@@ -6,9 +6,10 @@ everyone still on the quest. Finished attempts stay as they were.
 """
 import pytest
 
-from tests.helpers.api import Guild, ok
+from tests.helpers.api import Guild, ok, refused
 from tests.helpers.known_bugs import EDITS_MISS_PLAYERS
 from tests.helpers.quests import (
+    PROGRESS,
     accept,
     active,
     all_progress,
@@ -139,6 +140,15 @@ def test_other_edits_dont_touch_progress(guild: Guild, player: int, witches: dic
     objective_id = witches["objectives"][0]["objective_id"]
     ok(edit(guild, witches, {"objective_id": objective_id, "description": "Changed", "rewards": [nugs(5)]}, **change))
     assert active(guild, player) == before
+
+
+def test_moving_the_start_to_the_future_keeps_players_on_the_quest(guild: Guild, player: int, witches: dict):
+    before = active(guild, player)
+    ok(edit(guild, witches, start_time=from_now(days=2)))
+    assert active(guild, player) == before
+    ok(save(guild, before, counted(before, 5)))
+    # Nobody else can take it until then
+    refused(guild.post(PROGRESS, {"thorny_id": guild.new_player(), "quest_id": witches["quest_id"]}), 400)
 
 
 @pytest.mark.parametrize("status", ["completed", "failed", "abandoned"])
