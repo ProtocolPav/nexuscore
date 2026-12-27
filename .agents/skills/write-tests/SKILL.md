@@ -7,11 +7,13 @@ description: Write or review tests for Nexuscore. Use this whenever you add or c
 
 ## 1. Know what should happen
 
-Look for the rule first. Quests have theirs in `tests/routes/quests/RULES.md`.
+The tests are the rules: they say how Nexuscore works, and their names can be read as a list. Look there first. A test that exists counts as agreed, so ask Pavel before you change what it expects.
 
-When no rule, issue or person says what should happen, **ask Pavel**. Don't guess, and don't copy what the code does now, because that may be the bug. Ask with an example and a suggestion: "A player has 3 of 10 kills and the game says the objective is completed. I'd refuse that. Okay?"
+They only describe the API. Thorny, Amethyst and the site can have limits of their own on top of it, such as Thorny hiding quests that a player already did. Those don't belong here.
 
-Add the answer to the rules, if that part of Nexuscore has a list.
+When no test, issue or person says what should happen, **ask Pavel**. Don't guess, and don't copy what the code does now, because that may be the bug. Ask with an example and a suggestion: "A player has 3 of 10 kills and the game says the objective is completed. I'd refuse that. Okay?"
+
+The answer becomes a test.
 
 ## 2. Choose the place
 
@@ -65,9 +67,9 @@ A wrong request is never answered with a 500.
 
 Fixing one: write the test first and see it fail, then fix it.
 
-Found one that you aren't fixing now: open an issue, add a mark to `tests/helpers/known_bugs.py` and put it on the test. When it is fixed, remove the mark, and the note in the rules.
+Found one that you aren't fixing now: open an issue, add a mark to `tests/helpers/known_bugs.py` and put it on the test. When it is fixed, remove the mark.
 
-Never change a test only to make it pass. If the test is wrong, say why in the commit.
+Never change a test only to make it pass. If Pavel agrees that it is wrong, say why in the commit.
 
 ## 6. Check it
 

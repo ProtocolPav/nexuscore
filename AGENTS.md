@@ -233,7 +233,7 @@ async def create_quest(
 - Every change in behaviour comes with tests, in the same pull request.
 - Every bug gets a test that fails first, and then the fix.
 - When nobody has said what should happen, ask Pavel. Don't guess, and don't copy what the code does now.
-- What was agreed on for quests is in `tests/routes/quests/RULES.md`.
+- The tests are the rules for how the API works. Ask Pavel before you change what an existing test expects.
 
 Follow `.agents/skills/write-tests/SKILL.md` for every test you write. It has the list of cases to go through.
 
