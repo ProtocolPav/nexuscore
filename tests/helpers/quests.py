@@ -84,6 +84,12 @@ def edit(guild: Guild, quest: dict, *objectives: dict, **fields) -> httpx.Respon
     return guild.patch(f"{QUESTS}/{quest['quest_id']}", {"objectives": list(objectives), **fields})
 
 
+def ended_quest(guild: Guild, *objectives: dict, start_time: str, end_time: str, **fields) -> dict:
+    """A quest that is over already. A new quest can't be, so it is created running and then moved back."""
+    quest = new_quest(guild, *objectives, start_time=start_time, **fields)
+    return ok(edit(guild, quest, end_time=end_time))
+
+
 def end(guild: Guild, quest: dict) -> None:
     """Lets a quest end a minute ago, as if time had passed."""
     guild.api.sql(
@@ -119,12 +125,22 @@ def counted(progress: dict, *counts: int, index: int = 0) -> dict:
     }
 
 
+def reached(guild: Guild, progress: dict) -> list[dict]:
+    """Every objective with all of its targets done, without changing its status."""
+    quest = ok(guild.get(f"{QUESTS}/{progress['quest_id']}"))
+    return [
+        counted(progress, *[target["count"] for target in o["targets"]], index=index)
+        for index, o in enumerate(quest["objectives"])
+    ]
+
+
 def finish(guild: Guild, progress: dict, status: str = "completed") -> dict:
     """Ends a quest with every objective in the same state."""
+    counts = reached(guild, progress) if status == "completed" else [{}] * len(progress["objectives"])
     return ok(save(guild, progress, *[
-        {"objective_id": o["objective_id"], "status": status,
+        {**count, "objective_id": o["objective_id"], "status": status,
          "start_time": o["start_time"] or from_now(minutes=-5), "end_time": from_now()}
-        for o in progress["objectives"]
+        for o, count in zip(progress["objectives"], counts, strict=True)
     ], status=status, end_time=from_now()))
 
 

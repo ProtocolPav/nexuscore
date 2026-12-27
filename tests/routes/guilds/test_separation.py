@@ -84,7 +84,7 @@ async def _guild(database: Database, app: FastAPI, guild_id: int) -> Guild:
 
     quest = await client.post("/guilds/me/quests", json={
         "start_time": "2026-01-01T00:00:00Z",
-        "end_time": "2026-02-01T00:00:00Z",
+        "end_time": "2099-02-01T00:00:00Z",
         "title": "Test quest",
         "description": "A quest",
         "tags": [],

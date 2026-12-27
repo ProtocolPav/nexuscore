@@ -6,7 +6,7 @@ import pytest
 from src.services.quest import _build_histogram
 from tests.helpers.api import Guild, ok, refused
 from tests.helpers.known_bugs import NOT_REACHED_COUNTS_AS_FAILED
-from tests.helpers.quests import QUESTS, accept, item, kill, mine, new_quest, nugs, objective, save
+from tests.helpers.quests import QUESTS, accept, item, kill, mine, new_quest, nugs, objective, reached, save
 
 START = datetime(2026, 3, 10, 12, tzinfo=timezone.utc)
 
@@ -25,8 +25,9 @@ def play(guild: Guild, thorny_id: int, quest: dict, status: str, *objectives: tu
 
     ends = [end for _, _, end in objectives if end is not None]
     ok(save(guild, progress, *[
-        {"objective_id": o["objective_id"], "status": state, "start_time": at(started), "end_time": at(ended)}
-        for o, (state, started, ended) in zip(progress["objectives"], objectives)
+        {**(count if state == "completed" else {}), "objective_id": count["objective_id"], "status": state,
+         "start_time": at(started), "end_time": at(ended)}
+        for count, (state, started, ended) in zip(reached(guild, progress), objectives)
     ], status=status, end_time=at(max(ends)) if ends and status != "active" else None))
     return progress
 
