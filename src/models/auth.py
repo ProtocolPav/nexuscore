@@ -26,6 +26,8 @@ class Scope(str, Enum):
     EVENTS_READ = "events:read"
     EVENTS_WRITE = "events:write"
     SERVER_READ = "server:read"
+    SERVER_CONSOLE_READ = "server.console:read"
+    SERVER_CONSOLE_WRITE = "server.console:write"
 
     ADMIN_CLIENTS = "admin:clients"
     ADMIN_GUILDS = "admin:guilds"
@@ -45,6 +47,8 @@ SCOPE_DESCRIPTIONS: dict[Scope, str] = {
     Scope.EVENTS_READ: "Read server events",
     Scope.EVENTS_WRITE: "Create server events",
     Scope.SERVER_READ: "Read Minecraft server data",
+    Scope.SERVER_CONSOLE_READ: "Read the console command log",
+    Scope.SERVER_CONSOLE_WRITE: "Log console commands",
     Scope.ADMIN_CLIENTS: "Register new guild clients",
     Scope.ADMIN_GUILDS: "Create new Guilds",
     Scope.GUILDS_WIKI_READ: "Read wiki pages",
