@@ -5,7 +5,6 @@ from starlette import status
 
 from src.dependencies.auth import get_guild_client
 from src.dependencies.services import get_user_service
-from src.dependencies.database import db
 
 from src.models.auth import TokenPayload, Scope
 from src.models.users import user, playtime, interactions
@@ -121,17 +120,25 @@ async def partial_update_profile(
 
 
 @members_router.get('/{thorny_id}/playtime', name='Get User Playtime')
-async def get_playtime(thorny_id: int) -> playtime.PlaytimeSummary:
+async def get_playtime(
+        thorny_id: int,
+        auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_MEMBERS_READ]),
+        service: UserService = Depends(get_user_service),
+) -> playtime.PlaytimeSummary:
     """
     This returns the user's playtime. Note that all playtime is in seconds!
     """
-    return await playtime.PlaytimeSummary.fetch(db, thorny_id)
+    return await service.get_playtime(auth.guild_id, thorny_id)
 
 
 @members_router.get('/{thorny_id}/interactions', name='Get User Interactions')
-async def get_interactions(thorny_id: int) -> interactions.InteractionSummary:
+async def get_interactions(
+        thorny_id: int,
+        auth: TokenPayload = Security(get_guild_client, scopes=[Scope.GUILDS_MEMBERS_READ]),
+        service: UserService = Depends(get_user_service),
+) -> interactions.InteractionSummary:
     """
     This returns the user's interaction summary.
     This may take long to process, so ensure you have the proper timeouts set.
     """
-    return await interactions.InteractionSummary.fetch(db, thorny_id)
+    return await service.get_interactions(auth.guild_id, thorny_id)

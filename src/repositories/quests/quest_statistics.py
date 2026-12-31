@@ -61,7 +61,7 @@ class QuestStatisticsRepository:
 
                 COUNT(DISTINCT qp.thorny_id)                                    AS unique_players,
 
-                COUNT(*) FILTER (WHERE sub.attempt_count > 1)                   AS repeat_attempt_players
+                COUNT(DISTINCT qp.thorny_id) FILTER (WHERE sub.attempt_count > 1) AS repeat_attempt_players
 
             FROM quests_v3.quest q
             LEFT JOIN quests_v3.quest_progress qp ON qp.quest_id = q.quest_id

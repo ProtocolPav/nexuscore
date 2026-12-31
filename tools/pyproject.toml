@@ -1,0 +1,17 @@
+# Commands for working on Nexuscore, such as `uv run test` and `uv run reset-db`. Only installed in development.
+[project]
+name = "dev-tools"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = ["pytest>=9.0", "pytest-cov>=7.0"]
+
+[project.scripts]
+test = "dev_tools:test"
+reset-db = "dev_tools:reset_db"
+
+[build-system]
+requires = ["uv_build>=0.12,<1"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""

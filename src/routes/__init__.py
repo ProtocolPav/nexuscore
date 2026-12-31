@@ -1,3 +1,4 @@
+from src.routes.console_command import console_commands_router
 from src.routes.daily_quests import daily_quests_router
 from src.routes.image import image_router
 from src.routes.relay import relay_router
@@ -17,6 +18,7 @@ from fastapi import APIRouter
 api_router = APIRouter()
 
 api_router.include_router(guilds_router)
+api_router.include_router(console_commands_router)
 api_router.include_router(leaderboard_router)
 api_router.include_router(members_router)
 api_router.include_router(relay_router)

@@ -12,11 +12,12 @@ class ObjectiveRepository:
     def __init__(self, db: Database):
         self.db = db
 
-    async def fetch(self, objective_id: int) -> ObjectiveDB:
+    async def fetch(self, quest_id: int, objective_id: int) -> ObjectiveDB:
         data = await self.db.fetchrow("""
             SELECT * FROM quests_v3.objective
             WHERE objective_id = $1
-        """,objective_id)
+            AND quest_id = $2
+        """, objective_id, quest_id)
 
         if not data:
             raise NotFound("Objective")
@@ -53,7 +54,7 @@ class ObjectiveRepository:
         return ObjectiveDB.model_validate(dict(data))
 
     async def update(self, quest_id: int, objective_id: int, model: ObjectiveUpdate, conn: PoolConnectionProxy) -> ObjectiveDB:
-        objective = await self.fetch(objective_id)
+        objective = await self.fetch(quest_id, objective_id)
 
         updated = objective.model_validate(
             {**objective.model_dump(), **model.model_dump(exclude_none=True)}

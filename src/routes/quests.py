@@ -104,5 +104,8 @@ async def partial_update_quest(
     Updates quest details and/or objectives. Objectives and rewards are additive-only:
     include an `objective_id`/`reward_id` to update an existing entry, or omit it to create a new one.
     Existing objectives and rewards not present in the payload are left untouched.
+
+    An `objective_id` must belong to this quest and a `reward_id` to its objective.
+    Otherwise this returns a 404 and saves nothing.
     """
     return await service.update(auth.guild_id, quest_id, body)

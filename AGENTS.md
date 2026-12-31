@@ -27,6 +27,23 @@ pip install -r requirements.txt
 PYTHONPATH=. python -m fastapi run src/main.py --host 0.0.0.0 --port 8000
 ```
 
+### Development database
+```bash
+uv run reset-db            # nexuscore_dev, created again with all migrations and test data
+uv run reset-db events     # nexuscore_dev_events, for working on a feature next to another one
+uv run reset-db events --delete
+```
+It needs `tests.env`, see Testing. Only use databases with these names, because others can hold data that must be kept. The test data is in `tools/dev_tools/fixtures/`, and the keys and ids are in `README.md`.
+
+### Migrations
+```bash
+uv run alembic revision --head heads -m "<short-description>"
+uv run alembic upgrade heads
+```
+Always use `heads`, because branches that were merged separately can each end in their own migration. Never change `down_revision` in a migration that has already run somewhere: Alembic then skips the new parent without an error.
+
+Follow `.agents/skills/database-change/SKILL.md` for every change to the database. It includes updating the test data.
+
 ### Docker
 ```bash
 docker build -t nexuscore .
@@ -144,6 +161,9 @@ src/
 ├── tasks/               # Background loops started from the app lifespan (quests, rollback workers)
 ├── utils/               # Utility classes and functions
 └── errors.py            # Custom exception classes
+
+tools/dev_tools/         # Development commands
+└── fixtures/            # Test data for the development database
 ```
 
 ## Common Patterns
@@ -210,10 +230,36 @@ async def create_quest(
 
 ## Testing
 
-Unit tests for pure logic (no database) live in `tests/`. pytest is not a project dependency, so run them with:
+- Every change in behaviour comes with tests, in the same pull request.
+- Every bug gets a test that fails first, and then the fix.
+- When nobody has said what should happen, ask Pavel. Don't guess, and don't copy what the code does now.
+- The tests are the rules for how the API works. Ask Pavel before you change what an existing test expects.
+
+Follow `.agents/skills/write-tests/SKILL.md` for every test you write. It has the list of cases to go through.
+
+Tests live in `tests/`. Run them from the project folder with:
 ```bash
-uv run --with pytest pytest tests
+uv run test
 ```
+Anything after it goes to pytest, e.g. `uv run test tests/routes/quests -k edit`.
+
+```
+tests/
+├── helpers/      # What tests share: sending requests, making quests and activity, known bugs
+├── unit/         # Doesn't need a database
+├── routes/       # Requests to the API, with a real Postgres. One file per topic
+└── dev_tools/    # The development commands and their test data
+```
+
+Tests in `routes/` and most in `dev_tools/` need Postgres, and are skipped until you set it up. Copy `tests.env.example` to `tests.env` and fill in the password. Environment variables win over the file. Every run creates and migrates a new database and deletes it afterwards, so never keep anything in it. A second run at the same time waits for the first. The tests refuse any database whose name doesn't end in `_test`, or that isn't on this computer.
+
+Tests of routes use the `guild` fixture, which is a new guild with its own token and one user, so tests don't see each other's data. Send requests with `guild.get(...)`, `guild.post(...)` and so on, and check the answer with `ok(response)` or `refused(response, 404, "quest")` from `tests/helpers/api.py`. The other files in `tests/helpers/` make quests, daily templates, projects and activity.
+
+A test that finds a bug you aren't fixing now gets its own issue and a mark from `tests/helpers/known_bugs.py`. The run stays green, and fails once the bug is fixed until the mark is removed.
+
+GitHub Actions runs all tests, including the database ones, on every pull request (`.github/workflows/tests.yml`). It fails when they run less than 90% of the code. `uv run test --cov --cov-report=term-missing:skip-covered` shows which lines are missing.
+
+The `test` and `reset-db` commands come from the `tools/` package, which is only installed in development.
 
 ## Linting
 

@@ -20,3 +20,22 @@ dependencies = [
     "scalar-fastapi==1.8.2",
     "sqlalchemy[asyncio]==2.0.41",
 ]
+
+[dependency-groups]
+dev = ["dev-tools"]
+
+[tool.uv.sources]
+dev-tools = { path = "tools", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+# Say why a test was skipped, such as when there is no database
+addopts = "-rs"
+# Mistakes in the setup are errors, such as a misspelled mark
+strict = true
+
+# `uv run test --cov` shows how much of the code the tests run
+[tool.coverage.run]
+source = ["src"]
+branch = true
