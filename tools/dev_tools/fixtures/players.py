@@ -97,6 +97,10 @@ PLAYERS = [
     Player(105, "reedwhistle", "ReedWhistle", "left", OTHER_GUILD_ID),
 ]
 
+def discord_id_of(player: Player) -> int:
+    return player.discord_id or _FIRST_DISCORD_ID + player.thorny_id
+
+
 # Ranges to pick from: days since joining, level, balance, hours since the last message
 _STATS: dict[Kind, tuple[tuple[int, int], tuple[int, int], tuple[int, int], tuple[int, int]]] = {
     "regular": ((300, 1500), (18, 60), (150, 4000), (1, 30)),
@@ -156,7 +160,7 @@ def _user(player: Player, now: datetime) -> dict[str, Any]:
 
     return {
         "thorny_id": player.thorny_id,
-        "user_id": player.discord_id or _FIRST_DISCORD_ID + player.thorny_id,
+        "user_id": discord_id_of(player),
         "guild_id": player.guild_id,
         "username": player.username,
         "join_date": (now - timedelta(days=rng.randint(*joined))).date(),

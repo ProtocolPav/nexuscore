@@ -46,6 +46,7 @@ CLIENTS = [
             Scope.GUILDS_PINS_READ, Scope.GUILDS_PINS_WRITE,
             Scope.GUILDS_QUESTS_READ, Scope.GUILDS_QUESTS_WRITE,
             Scope.GUILDS_WIKI_READ, Scope.GUILDS_WIKI_WRITE,
+            Scope.SERVER_CONSOLE_READ, Scope.SERVER_CONSOLE_WRITE,
         ),
     ),
     Client(
