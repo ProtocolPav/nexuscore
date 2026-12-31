@@ -34,3 +34,8 @@ pythonpath = ["."]
 addopts = "-rs"
 # Mistakes in the setup are errors, such as a misspelled mark
 strict = true
+
+# `uv run test --cov` shows how much of the code the tests run
+[tool.coverage.run]
+source = ["src"]
+branch = true
