@@ -1,6 +1,7 @@
 from fastapi import Depends
 
 from src.dependencies.database import Database, get_db
+from src.repositories.console_command import ConsoleCommandRepository
 from src.repositories.guild import GuildRepository
 from src.repositories.quests.daily_quest import DailyQuestRepository
 from src.repositories.quests.daily_template import DailyTemplateRepository
@@ -23,6 +24,11 @@ def get_guild_repo(
         database: Database = Depends(get_db),
 ) -> GuildRepository:
     return GuildRepository(database)
+
+def get_console_command_repo(
+        database: Database = Depends(get_db),
+) -> ConsoleCommandRepository:
+    return ConsoleCommandRepository(database)
 
 def get_user_repo(
         database: Database = Depends(get_db)
