@@ -1,17 +1,28 @@
 import os
+import time
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from dotenv import load_dotenv
 
+# Failed checks in the helpers show the values they compared, like those in the tests
+pytest.register_assert_rewrite("tests.helpers")
+
 # Environment variables win over the file
 load_dotenv(Path(__file__).parent.parent / "tests.env", override=False)
 
 HAS_DATABASE = "DATABASE_NAME" in os.environ
 
+# As on the server. Some dates, like the start of a month, follow the computer's timezone
+os.environ["TZ"] = "UTC"
+time.tzset()
+
+# A shorter one gives a warning for every token
+os.environ.setdefault("JWT_SECRET", "only-used-by-the-tests-on-this-computer")
+
 # Settings are read on import, so everything must have a value, also without a database
-for name in ("JWT_SECRET", "DATABASE_NAME", "DATABASE_USER", "DATABASE_PASSWORD", "DATABASE_HOST",
+for name in ("DATABASE_NAME", "DATABASE_USER", "DATABASE_PASSWORD", "DATABASE_HOST",
              "WEBHOOK_URL", "R2_ACCESS_KEY", "R2_SECRET_KEY", "R2_ACCOUNT_ID", "R2_BUCKET_NAME"):
     os.environ.setdefault(name, "test")
 
@@ -32,6 +43,6 @@ def test_database() -> Iterator[None]:
     if not HAS_DATABASE:
         pytest.skip("No test database set up, copy tests.env.example to tests.env")
 
-    from tests.database import new_database
+    from tests.helpers.database import new_database
     with new_database():
         yield

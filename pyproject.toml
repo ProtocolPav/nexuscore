@@ -32,3 +32,5 @@ testpaths = ["tests"]
 pythonpath = ["."]
 # Say why a test was skipped, such as when there is no database
 addopts = "-rs"
+# Mistakes in the setup are errors, such as a misspelled mark
+strict = true

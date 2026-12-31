@@ -234,9 +234,21 @@ Tests live in `tests/`. Run them from the project folder with:
 ```bash
 uv run test
 ```
-Anything after it goes to pytest, e.g. `uv run test tests/test_project.py -k name`.
+Anything after it goes to pytest, e.g. `uv run test tests/routes/quests -k edit`.
 
-Tests in files ending in `_db.py` need Postgres, and are skipped until you set it up. Copy `tests.env.example` to `tests.env` and fill in the password. Environment variables win over the file. Every run creates and migrates a new database and deletes it afterwards, so never keep anything in it. A second run at the same time waits for the first. The tests refuse any database whose name doesn't end in `_test`, or that isn't on this computer. A new database test file needs `pytestmark = pytest.mark.usefixtures("test_database")`.
+```
+tests/
+├── helpers/      # What tests share: sending requests, making quests and activity, known bugs
+├── unit/         # Doesn't need a database
+├── routes/       # Requests to the API, with a real Postgres. One file per topic
+└── dev_tools/    # The development commands and their test data
+```
+
+Tests in `routes/` and most in `dev_tools/` need Postgres, and are skipped until you set it up. Copy `tests.env.example` to `tests.env` and fill in the password. Environment variables win over the file. Every run creates and migrates a new database and deletes it afterwards, so never keep anything in it. A second run at the same time waits for the first. The tests refuse any database whose name doesn't end in `_test`, or that isn't on this computer.
+
+Tests of routes use the `guild` fixture, which is a new guild with its own token and one user, so tests don't see each other's data. Send requests with `guild.get(...)`, `guild.post(...)` and so on, and check the answer with `ok(response)` or `refused(response, 404, "quest")` from `tests/helpers/api.py`. The other files in `tests/helpers/` make quests, daily templates, projects and activity.
+
+A test that finds a bug you aren't fixing now gets its own issue and a mark from `tests/helpers/known_bugs.py`. The run stays green, and fails once the bug is fixed until the mark is removed.
 
 GitHub Actions runs all tests, including the database ones, on every pull request (`.github/workflows/tests.yml`).
 

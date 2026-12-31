@@ -41,7 +41,7 @@ class PinRepository:
                                              )
                     VALUES($1, $2, $3, $4, $5)
 
-                    RETURNING id
+                    RETURNING *
                 )
 
                 SELECT * FROM pins_table
