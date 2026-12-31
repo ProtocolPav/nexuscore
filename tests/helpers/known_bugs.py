@@ -22,10 +22,10 @@ NOT_REACHED_COUNTS_AS_FAILED = known_bug(220, "Objectives a player never started
 CANT_CLEAR_FIELDS = known_bug(221, "An edit can't empty a field")
 WRONG_INPUT = known_bug(222, "A wrong value gives a 500")
 FAR_AWAY_COORDINATES = known_bug(223, "Positions past 32,767 blocks give a 500")
-PLAYING_NOW = known_bug(224, "A player who just joined crashes the list")
 SESSION_FILTERS = known_bug(225, "Session filters give the wrong sessions")
 XP_MULTIPLIER = known_bug(226, "The XP multiplier loses its decimals")
 STALE_UPDATED_AT = known_bug(227, "Editing a wiki page answers with the old edit time")
+PLAYING_NOW = known_bug(235, "A player without a location crashes the online list")
 
 # These had an issue already
 EMPTY_TOTALS_ARE_404 = known_bug(137, "Totals of nothing give a 404")
