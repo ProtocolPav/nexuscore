@@ -5,7 +5,6 @@ import pytest
 
 from tests.helpers.activity import session
 from tests.helpers.api import Guild, ok, refused
-from tests.helpers.known_bugs import PLAYING_NOW
 from tests.helpers.quests import accept, finish, new_quest
 
 GUILD = "/guilds/me"
@@ -44,12 +43,11 @@ def test_the_playtime_leaderboard_works_in_december(guild: Guild):
     assert leaderboard(guild, "playtime/2025-12-01") == [(guild.owner, 100)]
 
 
-@PLAYING_NOW
 def test_the_playtime_leaderboard_works_while_someone_plays_for_the_first_time_that_month(guild: Guild):
     session(guild, guild.owner, datetime(2026, 3, 1, 12, tzinfo=timezone.utc))
     steve = guild.new_player()
     session(guild, steve, datetime(2026, 3, 1, 12, tzinfo=timezone.utc), seconds=100)
-    assert leaderboard(guild, "playtime/2026-03-01")[0] == (steve, 100)
+    assert leaderboard(guild, "playtime/2026-03-01") == [(steve, 100), (guild.owner, 0)]
 
 
 def test_a_month_that_doesnt_exist_is_refused(guild: Guild):
