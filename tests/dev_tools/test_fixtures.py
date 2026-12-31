@@ -10,6 +10,7 @@ import pytest
 from dev_tools import database
 from dev_tools.fixtures.activity import ONLINE
 from dev_tools.fixtures.clients import CLIENTS, Client
+from dev_tools.fixtures.console_commands import COMMANDS
 from dev_tools.fixtures.dailies import DAYS as DAILY_DAYS, TEMPLATES
 from dev_tools.fixtures.guilds import GUILD_ID, OTHER_GUILD_ID
 from dev_tools.fixtures.players import PAVEL_DISCORD_ID, PAVEL_THORNY_ID, PLAYERS
@@ -125,6 +126,21 @@ def test_there_is_a_year_of_activity():
             )
             assert response.status_code == 200, response.text
             assert response.json()
+
+    _with_api(test)
+
+
+def test_there_are_console_commands_of_every_kind():
+    async def test(api: httpx.AsyncClient) -> None:
+        found = []
+        for guild_id in (GUILD_ID, OTHER_GUILD_ID):
+            headers = await _sign_in(api, _client("Master Client"), guild_id)
+            response = await api.get("/guilds/me/console-commands", headers=headers)
+            assert response.status_code == 200, response.text
+            found += response.json()["items"]
+        assert len(found) == len(COMMANDS)
+        # The one that never got a result is shown as unknown by now
+        assert {command["status"] for command in found} == {"sent", "rejected", "failed", "unknown"}
 
     _with_api(test)
 

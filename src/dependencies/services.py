@@ -5,6 +5,7 @@ from src.dependencies.database import Database
 from src.settings import settings
 from src.dependencies.r2_client import get_r2_client
 from src.dependencies.repositories import (
+    get_console_command_repo,
     get_daily_quest_repo, get_daily_template_repo,
     get_guild_repo,
     get_objective_progress_repo, get_objective_repo,
@@ -17,6 +18,7 @@ from src.dependencies.repositories import (
     get_reward_repo,
     get_rollback_repo,
 )
+from src.repositories.console_command import ConsoleCommandRepository
 from src.repositories.guild import GuildRepository
 from src.repositories.quests.daily_quest import DailyQuestRepository
 from src.repositories.quests.daily_template import DailyTemplateRepository
@@ -33,6 +35,7 @@ from src.repositories.pin import PinRepository
 from src.repositories.wiki.content import ContentRepository
 from src.repositories.wiki.page import PageRepository
 from src.repositories.world import WorldRepository
+from src.services.console_command import ConsoleCommandService
 from src.services.daily_quest import DailyQuestService
 from src.services.guild import GuildService
 from src.services.image import ImageService
@@ -52,6 +55,12 @@ def get_guild_service(
         user_repo: UserRepository = Depends(get_user_repo),
 ) -> GuildService:
     return GuildService(guild_repo, user_repo)
+
+def get_console_command_service(
+        command_repo: ConsoleCommandRepository = Depends(get_console_command_repo),
+        user_repo: UserRepository = Depends(get_user_repo),
+) -> ConsoleCommandService:
+    return ConsoleCommandService(command_repo, user_repo)
 
 def get_project_service(
         project_repo: ProjectRepository = Depends(get_project_repo),

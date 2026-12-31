@@ -109,3 +109,14 @@ class ProgressFinished(NexusException):
                 "message": f"This quest progress is already {progress_status} and can no longer be updated."
             }
         )
+
+class CommandFinished(NexusException):
+    def __init__(self, command_status: str):
+        super().__init__(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "error": "command_finished",
+                "status": command_status,
+                "message": f"The result of this command is already {command_status} and can't be changed."
+            }
+        )

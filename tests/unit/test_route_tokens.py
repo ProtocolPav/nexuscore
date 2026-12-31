@@ -17,6 +17,7 @@ OPEN_ROUTES = {("POST", "/auth/token")}
 
 RELAY_BODY = {"type": "message", "content": "Hi", "embed_title": "", "embed_content": "", "name": "Test"}
 PRESIGN_BODY = {"filename": "image.png", "content_type": "image/png"}
+COMMAND_BODY = {"discord_id": 1, "command": "say hi"}
 ITEM_BODY = {"item_id": "minecraft:dirt", "value": 1, "max_uses": 1, "depreciation": 0.1}
 
 # Method, path, body and the scope it needs
@@ -29,6 +30,9 @@ SCOPED_ROUTES = [
     ("GET", "/v1/guilds/me/worlds/items/minecraft:dirt", None, Scope.GUILDS_READ),
     ("POST", "/v1/guilds/me/worlds/items", ITEM_BODY, Scope.GUILDS_WRITE),
     ("PATCH", "/v1/guilds/me/worlds/items/minecraft:dirt", {"current_uses": 1}, Scope.GUILDS_WRITE),
+    ("POST", "/v1/guilds/me/console-commands", COMMAND_BODY, Scope.SERVER_CONSOLE_WRITE),
+    ("POST", "/v1/guilds/me/console-commands/1/result", {"status": "sent"}, Scope.SERVER_CONSOLE_WRITE),
+    ("GET", "/v1/guilds/me/console-commands", None, Scope.SERVER_CONSOLE_READ),
 ]
 
 

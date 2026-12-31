@@ -30,6 +30,7 @@ Dates count back from the day of the reset, so there is always something going o
 
 - **Players:** 40 in the main guild and 5 in the second one, from regulars to people who left or never joined
 - **Activity:** a year of sessions, and about 200,000 kills, blocks and deaths
+- **Console commands:** 15 commands from the website's server console, with every status
 - **Quests:** 30 finished, running and upcoming ones, 10 daily templates and two months of daily quests, with everyone's progress. Nexuscore creates today's daily quest when it starts
 - **Wiki:** 25 pages with their edit history, and one for each project. They are Markdown files in `tools/dev_tools/fixtures/wiki_pages/`
 - **Projects and pins:** 12 projects in every status, and 20 pins in all three dimensions
@@ -46,5 +47,7 @@ These only work on databases made with `uv run reset-db`. They are public, so ne
 | Other Guild | `10000000-0000-4000-8000-000000000005` | `dev-only-other-guild` | `100000000000000001` |
 | Master Client | `6b7b4385-85e5-46e2-a03f-45af82fb7286` | `67VCz1WggVBZ6vatkZNhKmg7iKTtmlLSv0oZyd1o5DUHSUPQG2vxQsOFcROfh4LV` | Any |
 | Dev Server Key | `ffcafb02-3af2-40e2-8e62-93b6a49ee415` | `Qe79W9buJYRGdWMuXBkRbk_9coAlcN4AvGCiXoc5z4ior0sxxhb5NI5SD12tQB1T` | `1213827104945471538` |
+
+Everthorn Site only uses the `server.console` scopes on its server, never in a page.
 
 Each app's key only has the scopes that the app uses. If an app starts calling a new kind of route, add the scope in `tools/dev_tools/fixtures/clients.py`, and to its key in production. The last two keys have every scope their type can have.
