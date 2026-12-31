@@ -26,7 +26,7 @@ class LeaderboardModel(BaseModel):
         month_end = datetime(year=year, month=month_start.month % 12 + 1, day=1)
         data = await db.fetchrow("""
                     with t as (
-                    select extract(epoch from sum(playtime)) as playtime, sv.thorny_id, u.user_id from events.sessions_view sv 
+                    select coalesce(extract(epoch from sum(playtime)), 0) as playtime, sv.thorny_id, u.user_id from events.sessions_view sv 
                     inner join users."user" u 
                     on u.thorny_id = sv.thorny_id 
                     where sv.connect_time between $1 and $2
